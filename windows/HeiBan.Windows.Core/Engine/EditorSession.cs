@@ -231,13 +231,7 @@ public sealed class EditorSession
                 fragments[0].Zip(world).All(p => p.First.X == p.Second.X && p.First.Y == p.Second.Y)) continue;
             var index=RemoveErased(o,candidate.Index);changed=true;
             foreach (var fragment in fragments)
-            {
-                var copy = DocumentCodec.Clone(o); copy.Id = Guid.NewGuid().ToString();copy.Rotation=0;copy.FlipX=copy.FlipY=false;
-                copy.SetOwnedInkPoints(fragment);
-                var box = VectorMath.ComputeBoundingBox(fragment, o.StrokeWidth);
-                copy.X = box.MinX; copy.Y = box.MinY; copy.Width = box.Width; copy.Height = box.Height;
-                InsertFragment(index++,copy);
-            }
+                InsertFragment(index++,o.CreateErasedFragment(fragment));
         }
         return changed;
     }
@@ -252,8 +246,7 @@ public sealed class EditorSession
         var changed=false;
         // Walk backward so newly inserted fragments are skipped in this contact.
         // Avoid allocating a full eligible-object array for each swept sample.
-        var bounds=new VectorMath.RectBounds(footprint.Corners.Min(p=>p.X),footprint.Corners.Min(p=>p.Y),footprint.Corners.Max(p=>p.X),footprint.Corners.Max(p=>p.Y));
-        foreach(var candidate in EraseCandidates(bounds))
+        foreach(var candidate in EraseCandidates(footprint.Bounds))
         {
             var item=candidate.Item;
             if(item.IsVisible==false||item.IsLocked==true||!item.IsErasable||
@@ -270,12 +263,7 @@ public sealed class EditorSession
             if(fragments.Count==1&&fragments[0].Count==world.Count&&fragments[0].Zip(world).All(pair=>pair.First.X==pair.Second.X&&pair.First.Y==pair.Second.Y))continue;
             var index=RemoveErased(item,candidate.Index);changed=true;
             foreach(var fragment in fragments)
-            {
-                var copy=DocumentCodec.Clone(item);copy.Id=Guid.NewGuid().ToString();copy.Rotation=0;copy.FlipX=copy.FlipY=false;
-                copy.SetOwnedInkPoints(fragment);
-                var box=VectorMath.ComputeBoundingBox(fragment,item.StrokeWidth);copy.X=box.MinX;copy.Y=box.MinY;copy.Width=box.Width;copy.Height=box.Height;
-                InsertFragment(index++,copy);
-            }
+                InsertFragment(index++,item.CreateErasedFragment(fragment));
         }
         return changed;
     }

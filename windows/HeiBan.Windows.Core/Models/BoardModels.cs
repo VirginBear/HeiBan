@@ -131,10 +131,28 @@ public sealed class BoardObject
     // Immutable payload strings are shared; mutable collections belong to this snapshot.
     internal BoardObject Snapshot()
     {
-        var copy=(BoardObject)MemberwiseClone();
+        var copy=CopyMetadata();
         // Unencoded ink must be isolated too: a worker/undo snapshot must not own
         // the live editor's mutable samples. Encoding is deferred to file exchange.
         copy._parsedPoints=_pointsPendingEncoding?_parsedPoints?.Select(point=>point.Snapshot()).ToList():null;
+        return copy;
+    }
+    internal BoardObject CreateErasedFragment(List<InkPoint> owned)
+    {
+        // The split already produced world-space samples. Copying the source
+        // stroke first would clone its entire point list for every fragment.
+        var copy=CopyMetadata();
+        copy.Id=Guid.NewGuid().ToString();
+        copy.Rotation=0;
+        copy.FlipX=copy.FlipY=false;
+        copy.SetOwnedInkPoints(owned);
+        var box=Engine.VectorMath.ComputeBoundingBox(owned,StrokeWidth);
+        copy.X=box.MinX;copy.Y=box.MinY;copy.Width=box.Width;copy.Height=box.Height;
+        return copy;
+    }
+    private BoardObject CopyMetadata()
+    {
+        var copy=(BoardObject)MemberwiseClone();
         copy.PreviewOffsetX=copy.PreviewOffsetY=0;copy.RichTextSpans=RichTextSpans?.Select(span=>span.Snapshot()).ToList();copy.ExtraFields=Engine.DocumentSnapshot.CopyFields(ExtraFields);return copy;
     }
 

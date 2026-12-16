@@ -61,7 +61,8 @@ var output = new
     schemaVersion = 1, label = args[1], sourceCommit = Environment.GetEnvironmentVariable("HEIBAN_PERFORMANCE_SOURCE"),
     architecture = RuntimeInformation.ProcessArchitecture.ToString(), runtime = RuntimeInformation.FrameworkDescription,
     os = RuntimeInformation.OSDescription, scope = "Synthetic CPU ordering and hit testing; warm samples; not hardware input latency",
-    capturedUtc = DateTime.UtcNow, workingSetBytes = Environment.WorkingSet, checksum, cases,spatialCases
+    capturedUtc = DateTime.UtcNow, workingSetBytes = Environment.WorkingSet, checksum, cases,spatialCases,
+    canvas = CanvasScenarios.Measure()
 };
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);
 await File.WriteAllTextAsync(args[0], JsonSerializer.Serialize(output, new JsonSerializerOptions { WriteIndented = true }));

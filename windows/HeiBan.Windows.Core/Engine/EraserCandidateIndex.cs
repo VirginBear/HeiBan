@@ -11,6 +11,10 @@ internal sealed class EraserCandidateIndex
     private readonly Dictionary<(int,int),HashSet<BoardObject>> _cells=[];
     private readonly Dictionary<BoardObject,(Cells? Cells,VectorMath.RectBounds? Bounds)> _entries=new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<BoardObject> _global=new(ReferenceEqualityComparer.Instance);
+    // One sequential gesture owns the index. Gather first so removing hits or
+    // registering fragments never mutates the collection being enumerated.
+    private readonly HashSet<BoardObject> _seen=new(ReferenceEqualityComparer.Instance);
+    private readonly List<BoardObject> _hits=[];
     internal EraserCandidateIndex(IEnumerable<BoardObject> objects){foreach(var item in objects)Add(item);}
     internal void Add(BoardObject item)
     {
@@ -29,13 +33,23 @@ internal sealed class EraserCandidateIndex
         for(var x=cells.Left;x<=cells.Right;x++)for(var y=cells.Top;y<=cells.Bottom;y++)
         {if(!_cells.TryGetValue((x,y),out var bucket))continue;bucket.Remove(item);if(bucket.Count==0)_cells.Remove((x,y));}
     }
-    internal IReadOnlyList<BoardObject> Query(VectorMath.RectBounds bounds)
+    internal List<BoardObject>? Query(VectorMath.RectBounds bounds)
     {
-        if(!TryCells(bounds,out var cells)||cells.Count>4096)return _entries.Keys.ToArray();
-        var found=new HashSet<BoardObject>(_global,ReferenceEqualityComparer.Instance);
+        _hits.Clear();
+        _seen.Clear();
+        if(!TryCells(bounds,out var cells)||cells.Count>4096)return null;
+        foreach(var item in _global)
+            if(_entries[item].Bounds is not { } box||box.Intersects(bounds))_hits.Add(item);
+        // Global objects never share a bucket. A single-cell contact needs
+        // no deduplication, which is the common case for a small eraser.
+        var multi=cells.Count>1;
         for(var x=cells.Left;x<=cells.Right;x++)for(var y=cells.Top;y<=cells.Bottom;y++)
-            if(_cells.TryGetValue((x,y),out var bucket))found.UnionWith(bucket);
-        return found.Where(item=>_entries[item].Bounds is not { } box||box.Intersects(bounds)).ToArray();
+        {
+            if(!_cells.TryGetValue((x,y),out var bucket))continue;
+            foreach(var item in bucket)
+                if((!multi||_seen.Add(item))&&_entries[item].Bounds!.Value.Intersects(bounds))_hits.Add(item);
+        }
+        return _hits;
     }
     private static bool TryCells(VectorMath.RectBounds bounds,out Cells cells)
     {

@@ -13,14 +13,13 @@ public sealed class ObjectViewportCache
     private readonly record struct Key(double X,double Y,double Width,double Height,double Stroke,string Type,string? Extension,double OffsetX,double OffsetY,ulong Version)
     {
         public static Key Read(BoardObject item)=>new(item.X,item.Y,item.Width,item.Height,item.StrokeWidth,item.Type,item.Extension,item.PreviewOffsetX,item.PreviewOffsetY,item.RenderBoundsVersion);
-        public bool Matches(BoardObject item)=>Version==item.RenderBoundsVersion;
     }
     private readonly record struct Cells(int Left,int Top,int Right,int Bottom)
     {
         public long Count=>((long)Right-Left+1)*((long)Bottom-Top+1);
     }
     private OrderedBoardObjects? _source;
-    private Key[] _keys=[];
+    private ulong[] _versions=[];
     private VectorMath.RectBounds[] _bounds=[];
     private Cells?[] _ranges=[];
     private readonly Dictionary<(int X,int Y),List<int>> _cells=[];
@@ -34,7 +33,7 @@ public sealed class ObjectViewportCache
     public int GlobalCount=>_global.Count;
     public void Clear()
     {
-        _source=null;_keys=[];_bounds=[];_ranges=[];_seen=[];_cells.Clear();_global.Clear();MembershipCount=0;_stamp=0;
+        _source=null;_versions=[];_bounds=[];_ranges=[];_seen=[];_cells.Clear();_global.Clear();MembershipCount=0;_stamp=0;
     }
     public OrderedBoardObjects Query(OrderedBoardObjects source,VectorMath.RectBounds world)
     {
@@ -45,6 +44,9 @@ public sealed class ObjectViewportCache
             return source;
         }
         Ensure(source);
+        // Every global item is included. When these alone hit the dense
+        // threshold, gathering and sorting candidates cannot narrow the view.
+        if(_global.Count>=source.Items.Length/4)return source;
         if(!TryCells(world,out var range)||range.Count>MaxQueryCells||range.Count>=_cells.Count*.35)return source;
         if(_stamp==int.MaxValue){Array.Clear(_seen);_stamp=0;}_stamp++;
         var candidates=new List<int>();
@@ -74,13 +76,13 @@ public sealed class ObjectViewportCache
         {
             for(var i=0;i<items.Length;i++)
             {
-                if(_keys[i].Matches(items[i]))continue;
+                if(_versions[i]==items[i].RenderBoundsVersion)continue;
                 // Moving a few selected objects must not rebuild the whole document's grid each frame.
                 Remove(i);Insert(i,Key.Read(items[i]));Updates++;
             }
             return;
         }
-        Clear();_source=source;_keys=new Key[items.Length];_bounds=new VectorMath.RectBounds[items.Length];
+        Clear();_source=source;_versions=new ulong[items.Length];_bounds=new VectorMath.RectBounds[items.Length];
         _ranges=new Cells?[items.Length];_seen=new int[items.Length];
         for(var i=0;i<items.Length;i++)Insert(i,Key.Read(items[i]));
         Rebuilds++;
@@ -98,7 +100,7 @@ public sealed class ObjectViewportCache
     }
     private void Insert(int index,Key key)
     {
-        _keys[index]=key;
+        _versions[index]=key.Version;
         if(!TryBounds(key,out var bounds)||!TryCells(bounds,out var range)||range.Count>MaxMemberships)
         {_global.Add(index);return;}
         _bounds[index]=bounds;_ranges[index]=range;

@@ -63,9 +63,7 @@ public static class RectangularEraser
     {
         var bounds=ConservativeBounds(item);
         if(bounds is null)return true;
-        var left=footprint.Corners.Min(p=>p.X);var top=footprint.Corners.Min(p=>p.Y);
-        var right=footprint.Corners.Max(p=>p.X);var bottom=footprint.Corners.Max(p=>p.Y);
-        return bounds.Value.Intersects(new(left,top,right,bottom));
+        return bounds.Value.Intersects(footprint.Bounds);
     }
 
     // Shared rejection envelope for the worker index and exact footprint path.

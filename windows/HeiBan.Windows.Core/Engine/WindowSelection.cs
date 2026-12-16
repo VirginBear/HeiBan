@@ -11,6 +11,23 @@ public static class WindowSelection
         var frame = new VectorMath.RectBounds(Math.Min(start.X,end.X),Math.Min(start.Y,end.Y),Math.Max(start.X,end.X),Math.Max(start.Y,end.Y));
         var crossing = end.X < start.X;
         var radius = o.Type is "image" or "text" or "sticky" or "tape" || o is {Type:"arrow",SolidArrow:true} ? 0 : Math.Max(0,o.StrokeWidth)/2;
+        // Cached curve bounds include cubic overshoot. Imported XYWH can be
+        // stale and cannot safely reject ink. Transformed paths use the normal
+        // world conversion until their preview offsets have been committed.
+        if (o.Type is "stroke" or "pen" or "highlighter" or "paint" or "curve" &&
+            !o.HasOrientationTransform && o.PreviewOffsetX == 0 && o.PreviewOffsetY == 0 &&
+            o.ParsedPoints.Count > 0 && o.Extension is not ("start" or "end" or "both"))
+        {
+            var (points,bounds) = CurvePreview.ForObject(o);
+            if (!crossing)
+                return frame.Contains(bounds.MinX-radius,bounds.MinY-radius) &&
+                       frame.Contains(bounds.MaxX+radius,bounds.MaxY+radius);
+            var contact = new VectorMath.RectBounds(frame.MinX-radius,frame.MinY-radius,frame.MaxX+radius,frame.MaxY+radius);
+            if (!contact.Intersects(bounds)) return false;
+            if (PathTouches(points,contact)) return true;
+            return o.FillColor is not (null or "none") && (o.FillOpacity??o.Opacity)>0 &&
+                LassoSelection.Contains(new(frame.MidX,frame.MidY),points);
+        }
         var paths = Outlines(o).Select(path => path.Select(p => ObjectHandles.ToWorld(o,new(p.X+o.PreviewOffsetX,p.Y+o.PreviewOffsetY))).ToArray()).ToArray();
         if (!crossing)
         {
@@ -19,13 +36,17 @@ public static class WindowSelection
         }
         var expanded = new VectorMath.RectBounds(frame.MinX-radius,frame.MinY-radius,frame.MaxX+radius,frame.MaxY+radius);
         foreach (var path in paths)
-        {
-            if (path.Any(p=>expanded.Contains(p.X,p.Y))) return true;
-            for(var i=1;i<path.Length;i++) if (SegmentTouches(path[i-1],path[i],expanded)) return true;
-        }
+            if (PathTouches(path,expanded)) return true;
         // Text and images own their whole surface; filled polygons also select when the frame is inside them.
         if (o.Type is "image" or "text" or "sticky" or "tape" || o is {Type:"arrow",SolidArrow:true} || o.FillColor is not (null or "none") && (o.FillOpacity??o.Opacity)>0)
             return paths.Any(path=>LassoSelection.Contains(new(frame.MidX,frame.MidY),path));
+        return false;
+    }
+
+    private static bool PathTouches(IReadOnlyList<InkPoint> path,VectorMath.RectBounds box)
+    {
+        for (var i=0;i<path.Count;i++)
+            if (box.Contains(path[i].X,path[i].Y) || i>0 && SegmentTouches(path[i-1],path[i],box)) return true;
         return false;
     }
 

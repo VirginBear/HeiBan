@@ -8,11 +8,13 @@ public sealed class EraserFootprint
     private readonly record struct Edge(double X,double Y,double NormalX,double NormalY);
     private readonly Edge[] _edges;
     public IReadOnlyList<InkPoint> Corners=>_corners;
+    internal VectorMath.RectBounds Bounds { get; }
     public InkPoint Center { get; }
     public EraserFootprint(IEnumerable<InkPoint> corners)
     {
         _corners=corners.Select(p=>new InkPoint(p.X,p.Y)).ToArray();
         if(_corners.Length<3||_corners.Any(p=>!double.IsFinite(p.X)||!double.IsFinite(p.Y)))throw new ArgumentException("A finite convex footprint is required.",nameof(corners));
+        Bounds=VectorMath.ComputeBoundingBox(_corners,0);
         double area=0;var origin=_corners[0];
         // Subtract a nearby origin before the cross product: an infinite canvas may
         // be far from world zero while its contact area remains only a few DIP wide.

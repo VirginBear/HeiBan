@@ -14,7 +14,23 @@ public sealed class ObjectOrderCache
     public long Rebuilds { get; private set; }
 
     public OrderedBoardObjects Ascending(HeiBanDocument document) { Ensure(document); return _ascending!; }
-    public OrderedBoardObjects Descending(HeiBanDocument document) { Ensure(document); return _descending!; }
+    public OrderedBoardObjects Descending(HeiBanDocument document)
+    {
+        Ensure(document);
+        if (_descending is not null) return _descending;
+        var ascending = _ascending!.Items;
+        var descending = new BoardObject[ascending.Length];
+        var destination = 0;
+        for (var end = ascending.Length - 1; end >= 0;)
+        {
+            var start = end;
+            while (start > 0 && ascending[start - 1].ZIndex == ascending[end].ZIndex) start--;
+            // Reverse groups, not objects. Equal layers keep their source order.
+            for (var i = start; i <= end; i++) descending[destination++] = ascending[i];
+            end = start - 1;
+        }
+        return _descending = new(document, descending, false);
+    }
     public void Clear() { _document = null; _list = null; _source = []; _ascending = _descending = null; }
 
     private void Ensure(HeiBanDocument document)
@@ -28,22 +44,24 @@ public sealed class ObjectOrderCache
                 if (!ReferenceEquals(objects[i], _source[i].Object) || objects[i].ZIndex != _source[i].ZIndex) { valid = false; break; }
         if (valid) return;
         _source = new Entry[objects.Count];
-        for (var i = 0; i < objects.Count; i++) _source[i] = new(objects[i], objects[i].ZIndex, i);
-        var sorted = (Entry[])_source.Clone();
-        Array.Sort(sorted, static (a, b) => { var order = a.ZIndex.CompareTo(b.ZIndex); return order != 0 ? order : a.SourceIndex.CompareTo(b.SourceIndex); });
-        var ascending = new BoardObject[sorted.Length]; var descending = new BoardObject[sorted.Length];
-        for (var i = 0; i < sorted.Length; i++) ascending[i] = sorted[i].Object;
-        var destination = 0;
-        for (var end = sorted.Length - 1; end >= 0;)
+        var ordered = true;
+        for (var i = 0; i < objects.Count; i++)
         {
-            var start = end;
-            while (start > 0 && sorted[start - 1].ZIndex == sorted[end].ZIndex) start--;
-            // Descending LINQ order keeps original tie order; reversing the array would change hits.
-            for (var i = start; i <= end; i++) descending[destination++] = sorted[i].Object;
-            end = start - 1;
+            _source[i] = new(objects[i], objects[i].ZIndex, i);
+            if (i > 0 && _source[i - 1].ZIndex > _source[i].ZIndex) ordered = false;
         }
+        // Appending pen strokes normally preserves layer order. Keep the
+        // source array intact for later identity checks on unsorted imports.
+        var sorted = _source;
+        if (!ordered)
+        {
+            sorted = (Entry[])_source.Clone();
+            Array.Sort(sorted, static (a, b) => { var order = a.ZIndex.CompareTo(b.ZIndex); return order != 0 ? order : a.SourceIndex.CompareTo(b.SourceIndex); });
+        }
+        var ascending = new BoardObject[sorted.Length];
+        for (var i = 0; i < sorted.Length; i++) ascending[i] = sorted[i].Object;
         _document = document; _list = objects;
-        _ascending = new(document, ascending, true); _descending = new(document, descending, false); Rebuilds++;
+        _ascending = new(document, ascending, true); _descending = null; Rebuilds++;
     }
 }
 
