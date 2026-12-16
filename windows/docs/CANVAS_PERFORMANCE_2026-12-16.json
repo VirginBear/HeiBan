@@ -1,0 +1,137 @@
+{
+  "date": "2026-12-16",
+  "version": "1.1.6",
+  "source": "2a6670cc61475b231c4a9f9a5b254096f50829f3",
+  "baseline": "02b6a73",
+  "verification": {
+    "steps": [
+      "architecture",
+      "localization",
+      "guides",
+      "core",
+      "optimization",
+      "winui-build",
+      "native-editor",
+      "native-images",
+      "native-text"
+    ],
+    "sourcesVerified": 515,
+    "core": 6918,
+    "optimization": 92,
+    "architectureViolations": 0,
+    "nativeX64": true,
+    "comparisonWithBaseline": {
+      "curves": 240,
+      "points": 68592,
+      "selections": 8400,
+      "mismatches": 0
+    }
+  },
+  "benchmark": {
+    "scope": "Synthetic CPU only. Median of nine separate Release runs per build with DOTNET_TieredCompilation=0. No UI or hardware latency measurement.",
+    "measurements": {
+      "before": {
+        "curve": {
+          "medianMicroseconds": 1156.1,
+          "p95Microseconds": 2164.0,
+          "bytesPerOp": 2468000
+        },
+        "marquee": {
+          "medianMicroseconds": 261.62,
+          "p95Microseconds": 369.62,
+          "bytesPerOp": 1029792
+        },
+        "eraseMiss": {
+          "medianMicroseconds": 1.796,
+          "p95Microseconds": 2.28,
+          "bytesPerOp": 1144
+        },
+        "split": {
+          "medianMicroseconds": 437.8,
+          "p95Microseconds": 683.6,
+          "bytesPerOp": 558816
+        },
+        "orderedRedraw": {
+          "medianMicroseconds": 245.5,
+          "p95Microseconds": 325.7,
+          "bytesPerOp": 240232
+        },
+        "grid": {
+          "medianMicroseconds": 34.78,
+          "p95Microseconds": 49.24,
+          "bytesPerOp": 1920
+        },
+        "singleMove": {
+          "medianMicroseconds": 34.82,
+          "p95Microseconds": 38.68,
+          "bytesPerOp": 1992
+        },
+        "viewportColdBytes": 1798376,
+        "scan": {
+          "medianMicroseconds": 211.3,
+          "p95Microseconds": 291.22,
+          "bytesPerOp": 56
+        }
+      },
+      "after": {
+        "curve": {
+          "medianMicroseconds": 376.6,
+          "p95Microseconds": 2529.7,
+          "bytesPerOp": 282952
+        },
+        "marquee": {
+          "medianMicroseconds": 0.06,
+          "p95Microseconds": 0.08,
+          "bytesPerOp": 72
+        },
+        "eraseMiss": {
+          "medianMicroseconds": 0.361,
+          "p95Microseconds": 0.371,
+          "bytesPerOp": 144
+        },
+        "split": {
+          "medianMicroseconds": 216.1,
+          "p95Microseconds": 330.7,
+          "bytesPerOp": 198128
+        },
+        "orderedRedraw": {
+          "medianMicroseconds": 54.0,
+          "p95Microseconds": 69.0,
+          "bytesPerOp": 120144
+        },
+        "grid": {
+          "medianMicroseconds": 26.72,
+          "p95Microseconds": 31.48,
+          "bytesPerOp": 56
+        },
+        "singleMove": {
+          "medianMicroseconds": 29.8,
+          "p95Microseconds": 35.56,
+          "bytesPerOp": 808
+        },
+        "viewportColdBytes": 1078344,
+        "scan": {
+          "medianMicroseconds": 255.16,
+          "p95Microseconds": 348.82,
+          "bytesPerOp": 56
+        }
+      }
+    }
+  },
+  "trial": {
+    "zip": "windows/dist/trials/HeiBan-Windows-Portable-1.1.6-canvas-perf-2026-12-16-r2-win-x64.zip",
+    "exe": "windows/dist/trials/HeiBan-Windows-Portable-1.1.6-canvas-perf-2026-12-16-r2-win-x64/HeiBan.exe",
+    "bytes": 100723248,
+    "sha256": "d5a9eb5f466c314b5f22b2e89bb1b2b3af634a5b67f0a2100c3419455ddefb02",
+    "zipCrc": true,
+    "payloadFilesVerified": 726,
+    "sourceFilesVerified": 444,
+    "emptyData": true,
+    "practiceFiles": [
+      100,
+      5000
+    ]
+  },
+  "priorStoreBundleUnchanged": true,
+  "ci": "https://github.com/VirginBear/HeiBan/actions/runs/49806619089"
+}
