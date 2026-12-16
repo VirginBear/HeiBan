@@ -19,6 +19,9 @@ public sealed class ObjectViewportCache
         public long Count=>((long)Right-Left+1)*((long)Bottom-Top+1);
     }
     private OrderedBoardObjects? _source;
+    private OrderedBoardObjects? _lastView;
+    private VectorMath.RectBounds _lastWorld;
+    private readonly List<int> _candidates=[];
     private ulong[] _versions=[];
     private VectorMath.RectBounds[] _bounds=[];
     private Cells?[] _ranges=[];
@@ -33,7 +36,7 @@ public sealed class ObjectViewportCache
     public int GlobalCount=>_global.Count;
     public void Clear()
     {
-        _source=null;_versions=[];_bounds=[];_ranges=[];_seen=[];_cells.Clear();_global.Clear();MembershipCount=0;_stamp=0;
+        _source=_lastView=null;_versions=[];_bounds=[];_ranges=[];_seen=[];_cells.Clear();_global.Clear();MembershipCount=0;_stamp=0;
     }
     public OrderedBoardObjects Query(OrderedBoardObjects source,VectorMath.RectBounds world)
     {
@@ -44,12 +47,16 @@ public sealed class ObjectViewportCache
             return source;
         }
         Ensure(source);
+        // Ensure checks in-transaction edits first. Page and visibility remain
+        // live filters on the ordered view, never part of the cached array.
+        if(_lastView is not null && _lastWorld==world)return _lastView;
         // Every global item is included. When these alone hit the dense
         // threshold, gathering and sorting candidates cannot narrow the view.
         if(_global.Count>=source.Items.Length/4)return source;
         if(!TryCells(world,out var range)||range.Count>MaxQueryCells||range.Count>=_cells.Count*.35)return source;
         if(_stamp==int.MaxValue){Array.Clear(_seen);_stamp=0;}_stamp++;
-        var candidates=new List<int>();
+        var candidates=_candidates;
+        candidates.Clear();
         foreach(var index in _global){_seen[index]=_stamp;candidates.Add(index);}
         for(var x=range.Left;x<=range.Right;x++)
         for(var y=range.Top;y<=range.Bottom;y++)
@@ -67,7 +74,8 @@ public sealed class ObjectViewportCache
         candidates.Sort();
         var items=new BoardObject[candidates.Count];
         for(var i=0;i<items.Length;i++)items[i]=source.Items[candidates[i]];
-        return new(source.Document,items,true);
+        _lastWorld=world;
+        return _lastView=new(source.Document,items,true);
     }
     private void Ensure(OrderedBoardObjects source)
     {
@@ -78,6 +86,7 @@ public sealed class ObjectViewportCache
             {
                 if(_versions[i]==items[i].RenderBoundsVersion)continue;
                 // Moving a few selected objects must not rebuild the whole document's grid each frame.
+                _lastView=null;
                 Remove(i);Insert(i,Key.Read(items[i]));Updates++;
             }
             return;

@@ -72,5 +72,21 @@ internal static class CanvasGeometryChecks
         check(grid.EraseChanged(new(190,256),8,true) && grid.EraseChanged(new(320,256),8,true) &&
             grid.Document.Objects.Count==550,"Next contact missed fragments");
         check(!grid.EraseChanged(new(256,256),8,true), "Stale hit survived a new query");
+
+        var view = new ObjectViewportCache();
+        var order = grid.DrawingObjects;
+        var world = new VectorMath.RectBounds(0,0,100,100);
+        var target = document.Objects[0];
+        target.X=target.Y=30;
+        var first = view.Query(order,world);
+        check(first.Single()==target && ReferenceEquals(first,view.Query(order,world)), "Stable viewport was rebuilt");
+        target.IsVisible=false;
+        check(!view.Query(order,world).Any(), "Cached viewport ignored visibility");
+        target.IsVisible=true;
+        target.X=2200;
+        check(!view.Query(order,world).Any() && first.Single()==target, "Moved object leaked or older view mutated");
+        check(view.Query(order,new(2150,0,2250,100)).Single()==target, "Pan reused the last viewport");
+        target.X=30;
+        check(view.Query(order,world).Single()==target,"Viewport lost an object after movement");
     }
 }
