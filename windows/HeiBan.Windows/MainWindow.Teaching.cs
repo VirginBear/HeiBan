@@ -15,7 +15,7 @@ public partial class MainWindow
         LoadTeachingSettings();
         _laserTimer.Tick+=(_,_)=>
         {
-            if(_tool is "pen" or "highlighter" or "paint" && _ink.TrySnapStraight(_viewport.Zoom)){_renderer.ResetLive();InvalidateCanvas(false);}
+            if(_tool is "pen" or "highlighter" or "paint" && _ink.TrySnapHeldInk(_viewport.Zoom)){_renderer.ResetLive();InvalidateCanvas(false);}
             if(_laser.Samples.Count>0){_laser.Prune(LaserNow);if(_workspaceOpen)InvalidateCanvas(false);}
             if(_cane.Point is not null&&_workspaceOpen)InvalidateCanvas(false);
             while(_cane.TakeImpactSound(LaserNow) is >0 and var impact)PlayCaneSound(impact);
@@ -25,7 +25,7 @@ public partial class MainWindow
     private void UpdateTeachingTimer()
     {
         var laser=_laser.Samples.Count>0||_cane.NeedsAnimation(LaserNow);
-        if(laser||(_workspaceOpen&&_tool is "pen" or "highlighter" or "paint" &&_ink.IsDrawing&&!_ink.IsStraight&&_ink.Projection is null))
+        if(laser||(_workspaceOpen&&_tool is "pen" or "highlighter" or "paint" &&_ink.WaitingForHold))
         {
             // A hold-to-straighten check does not need a permanent 60 Hz UI wake-up.
             var interval=TimeSpan.FromMilliseconds(laser?16:100);

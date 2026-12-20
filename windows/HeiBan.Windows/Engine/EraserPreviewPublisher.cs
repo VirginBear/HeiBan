@@ -9,6 +9,7 @@ namespace HeiBan.Windows.Engine;
 internal sealed class EraserPreviewPublisher
 {
     private bool _seeded;
+    private Dictionary<BoardObject,BoardObject> _spare=new(ReferenceEqualityComparer.Instance);
     private Dictionary<BoardObject,BoardObject> _published=new(ReferenceEqualityComparer.Instance);
     internal VectorMath.RectBounds? Damage {get;private set;}
     internal bool FullDamage {get;private set;}
@@ -22,12 +23,13 @@ internal sealed class EraserPreviewPublisher
         // Worker and preview originate from the same ordered snapshot. Only immutable UI
         // survivors are reused; replaced fragments are cloned before crossing back to UI.
         if(worker.Objects.Count!=preview.Objects.Count)throw new ArgumentException("Preview snapshot mismatch");
+        _published.EnsureCapacity(worker.Objects.Count);
         for(var i=0;i<worker.Objects.Count;i++)_published[worker.Objects[i]]=preview.Objects[i];_seeded=true;
     }
     internal HeiBanDocument Publish(HeiBanDocument source)
     {
         Damage=null;FullDamage=!_seeded;_seeded=true;
-        var next=new Dictionary<BoardObject,BoardObject>(source.Objects.Count,ReferenceEqualityComparer.Instance);
+        var next=_spare;next.EnsureCapacity(source.Objects.Count);
         var objects=new List<BoardObject>(source.Objects.Count);
         foreach(var item in source.Objects)
         {
@@ -35,7 +37,8 @@ internal sealed class EraserPreviewPublisher
             next[item]=copy;objects.Add(copy);
         }
         foreach(var removed in _published.Keys)if(!next.ContainsKey(removed))Include(removed);
-        _published=next; // Removed fragments must not accumulate during a long drag.
+        // Recycle the lookup only. Each published list belongs to its own UI snapshot.
+        _spare=_published;_spare.Clear();_published=next;
         return new HeiBanDocument{SchemaVersion=source.SchemaVersion,Version=source.Version,
             Board=DocumentCodec.Clone(source.Board),Objects=objects,ExportedAt=source.ExportedAt,
             ExtraFields=source.ExtraFields is null?null:new(source.ExtraFields)};

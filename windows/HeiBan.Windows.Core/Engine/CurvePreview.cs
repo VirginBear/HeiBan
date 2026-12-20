@@ -7,6 +7,8 @@ public static class CurvePreview
     private sealed class Cache
     {public object? Key;public IReadOnlyList<InkPoint> Points=[];public VectorMath.RectBounds Bounds;}
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BoardObject,Cache> Geometry=new();
+    internal static bool IsCached(BoardObject item)=>Geometry.TryGetValue(item,out var cache)&&
+        Equals(cache.Key,item.PointsCacheKey)&&cache.Points.Count!=0;
     public static (IReadOnlyList<InkPoint> Points,VectorMath.RectBounds Bounds) ForObject(BoardObject o)
     {
         var cache=Geometry.GetOrCreateValue(o);

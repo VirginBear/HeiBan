@@ -852,9 +852,8 @@ public partial class MainWindow
             CurrentStyle.Color=color;CurrentStyle.Dash=dash;
             LoadActiveStyle();
         }
-        RefreshProperties();
+        RefreshProperties(); // Also synchronizes the selection bar.
         RefreshChrome();
-        RefreshSelectionBar();
         FocusCanvasSurface();
         if(_hover)UpdateShapeCursor();
         InvalidateCanvas(false);

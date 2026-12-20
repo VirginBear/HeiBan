@@ -4,7 +4,7 @@ using HeiBan.Windows.Models;
 namespace HeiBan.Windows.Engine;
 
 /// <summary>UI-thread document transactions; live pointer movement does not serialize the document.</summary>
-public sealed class EditorSession
+public sealed partial class EditorSession
 {
     public HeiBanDocument Document { get; private set; } = new();
     private readonly HashSet<string> _selectedIds=[];
@@ -34,7 +34,7 @@ public sealed class EditorSession
     public bool IsDirty => Generation != SavedGeneration;
     public long Generation { get; private set; }
     public long SavedGeneration { get; private set; }
-    private sealed record Snapshot(HeiBanDocument? Document,long Bytes,BoardObject? Added=null,int Index=-1);
+    private sealed record Snapshot(HeiBanDocument? Document,long Bytes,BoardObject? Added=null,int Index=-1,EraseDelta? Erase=null);
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
     private HeiBanDocument? _transaction;
@@ -92,6 +92,12 @@ public sealed class EditorSession
         if (from.Count == 0) return;
         Cancel();
         var entry=from[^1];
+        if(entry.Erase is {} erase)
+        {
+            Document.Objects=erase.Restore(Document.Objects,undo);
+            from.RemoveAt(from.Count-1);to.Add(entry);Trim(to);SelectedId=null;Generation++;
+            return;
+        }
         if(entry.Added is { } added)
         {
             // A completed addition appends a top-level object. Store just that object's

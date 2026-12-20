@@ -8,13 +8,13 @@ public static class StraightStrokeRecognizer
     public const double HoldSeconds=.5;
     public static bool IsEligible(IReadOnlyList<InkPoint> points, double zoom)
     {
-        if (points.Count < 5 || zoom <= 0) return false;
+        if (points.Count < 3 || zoom <= 0 || !double.IsFinite(zoom)) return false;
         var a = points[0];
         var b = points[^1];
         var dx = b.X - a.X;
         var dy = b.Y - a.Y;
         var length = Math.Sqrt(dx * dx + dy * dy);
-        if (length * zoom < 24) return false;
+        if (!double.IsFinite(length) || length * zoom < 24) return false;
 
         // Tolerance is expressed in screen DIP; reject loops and strokes with a substantial bend.
         var tolerance = Math.Max(5 / zoom, length * .035);

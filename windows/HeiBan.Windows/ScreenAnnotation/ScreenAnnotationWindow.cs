@@ -1,5 +1,6 @@
 using static HeiBan.Windows.Localization.Strings;
 using System.Diagnostics;
+using HeiBan.Windows.Diagnostics;
 using System.Text.Json;
 using HeiBan.Windows.Engine;
 using HeiBan.Windows.Models;
@@ -53,9 +54,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     private string? _selectionClickId;
     private readonly List<InkPoint> _points=[];
     private InkPoint? _start,_last;
-    private InkPoint? _penHoldAnchor;
-    private double _penHoldSince;
-    private bool _screenPenStraight;
+    private readonly HeldInk _screenHold=new();
     private string _screenExtension="none";
     private bool _radialInitialized;
     private string _toolValue="pen";
@@ -92,7 +91,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
         _hotkeyRegistrationFailed=failed>0;if(failed>0)_status.Text=T("部分快捷鍵被其他程式占用，請使用控制列按鈕。");
         _renderTimer.Tick+=(_,_)=>{if(!IsActive)return;try{PollScreenRadial();RefreshScreenShiftPreview();while(_cane.TakeImpactSound(Now) is >0 and var impact)CaneSound.PlayImpact(impact,ReportCaneSoundError);UpdateScreenEraser();UpdateScreenMagnetHover();if(_dirty||_laser.Samples.Count>0||_cane.NeedsAnimation(Now)||_caneWasAnimating)Render();}catch(Exception e){_renderTimer.Stop();_overlay.Hide();CloseCaptureOutput();_status.Text=T("螢幕繪圖已停止：")+e.Message;}};
         _focusRememberTimer.Tick+=(_,_)=>{if(IsActive)RememberExternalFocus();};
-        _straightenTimer.Tick+=(_,_)=>UpdateScreenStraightStroke(Now);
+        _straightenTimer.Tick+=(_,_)=>UpdateScreenHeldInk(Now);
         _saveTimer.Tick+=async(_,_)=>{_saveTimer.Stop();if(!_owner.AutoSaveEnabled||_stopping||!IsActive)return;if(_start is not null||_textDraft is not null||_session.HasTransaction){_saveTimer.Start();return;}await SaveAsync();};
         AppWindow.Hide();
     }
@@ -114,7 +113,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     private void CreateTarget()
     {
         _captureOutput?.Present(null);
-        DisposeEraserPatch();_target?.Dispose();_committed?.Dispose();_target=new CanvasRenderTarget(CanvasDevice.GetSharedDevice(),_overlay.Width,_overlay.Height,96);
+        _committedDamage=null;_target?.Dispose();_committed?.Dispose();_target=new CanvasRenderTarget(CanvasDevice.GetSharedDevice(),_overlay.Width,_overlay.Height,96);
         _committed=new CanvasRenderTarget(CanvasDevice.GetSharedDevice(),_overlay.Width,_overlay.Height,96);_committedDirty=_fullDamage=true;_damage=null;
         var board=_session.Document.Board;board.ExtraFields??=[];
         var oldX=board.ExtraFields.TryGetValue("windowsScreenOriginX",out var x)&&x.TryGetInt32(out var xx)?xx:_overlay.Left;
@@ -140,7 +139,8 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
         foreach(var pair in _buttons)
         {
             var active=pair.Key==_tool||(pair.Key=="magnet"&&_toolbarPreferences.MagnetEnabled)||(pair.Key=="ruler"&&_rulerEnabled)||(pair.Key=="compass"&&_compass.IsEnabled)||(pair.Key=="shapes"&&ScreenShapeTools.Contains(_tool));
-            pair.Value.Background=ChromeBrush(active?(byte)70:(byte)0,116,156,141);
+            var tint=Microsoft.UI.ColorHelper.FromArgb(active?(byte)70:(byte)0,116,156,141);
+            if(pair.Value.Background is not SolidColorBrush brush||brush.Color!=tint)pair.Value.Background=new SolidColorBrush(tint);
         }
         RefreshScreenStyleButtons();
         foreach(var pair in _buttons)
@@ -148,7 +148,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
             ToolbarUi.LabelMode(pair.Value,pair.Key,_toolbarPreferences.DisplayMode=="labels",32,VerticalChrome,ToolbarUi.SizeScale(_toolbarPreferences.ToolbarSize));
         }
     }
-    private long _lastRenderTimestamp;
+    private long _lastRenderTimestamp,_pendingInkArrival;
     private static readonly long MinImmediateFrameTicks=(long)(Stopwatch.Frequency/120.0);
     internal void PresentScreenImmediate(bool force=false)
     {
@@ -159,6 +159,11 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     }
     private void OnPointer(NativeOverlayWindow.PointerEvent input)
     {
+        // Match the main canvas trace to the most recent input represented by a
+        // submitted frame. Synthetic validation events do not count as human input.
+        if(InputLatencyTrace.Enabled&&input.Live&&_drawing&&_start is not null&&
+            input.Kind=="move"&&_tool is "pen" or "paint" or "highlighter")
+            _pendingInkArrival=Stopwatch.GetTimestamp();
         OnPointerCore(input);
         if(input.Live&&_dirty)PresentScreenImmediate(input.Kind is "down" or "up" or "rightup");
     }
@@ -320,7 +325,13 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
             else if(hit is {IsLocked:not true}){CancelGesture();_tool="select";_session.SelectedId=hit.Id;RefreshButtons();Changed();ShowBrushSettings();}
             return;
         }
-        if(input.Kind=="down"){if(_chromeFlyout is not null){CommitScreenStyle();_chromeFlyout.Hide();_chromeFlyout=null;}if(_textInput is not null){FinishScreenText();return;}if(_tool is "text" or "sticky"){BeginScreenText(p,type:_tool);return;}}
+        if(input.Kind=="down"){if(_chromeFlyout is not null){CommitScreenStyle();_chromeFlyout.Hide();_chromeFlyout=null;}if(_textInput is not null){FinishScreenText();return;}if(_tool is "text" or "sticky")
+            {
+                var existing=_session.HitSelection(p,0);
+                if(existing is {IsLocked:not true}&&existing.Type==_tool)BeginScreenText(p,existing);
+                else BeginScreenText(p,type:_tool);
+                return;
+            }}
         if(_preview is not null)DamagePreview();
         var regularPolygon=ShapeConstruction.IsVertexPolygon(_tool)&&input.Shift&&_curveAnchors.Count<=1;
         if(regularPolygon&&input.Kind=="move"&&input.LeftDown&&_curveAnchors.Count==1&&_start is null)
@@ -379,7 +390,11 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
         {
             if(_tool=="select")DamageSelectedObjects(); // Remove the previous selection adorners even when the new gesture starts on blank space.
             _start=_last=p;if(regularPolygon&&_curveAnchors.Count==1){_start=_curveAnchors[0];_curveAnchors.Clear();}if(_tool is not("select" or "pen" or "highlighter" or "paint")&&!ScreenShapeTools.Contains(_tool)&&_tool!="tape")_session.Begin();_points.Clear();_points.Add(p);
-            _screenPenStraight=false;_penHoldAnchor=_tool is "pen" or "highlighter" or "paint"?p:null;_penHoldSince=Now;_straightenTimer.Stop();if(_penHoldAnchor is not null)_straightenTimer.Start();
+            _screenHold.Reset();_straightenTimer.Stop();
+            if(_tool is "pen" or "highlighter" or "paint"&&_snapEdge is null)
+            {
+                _screenHold.Move(p,1/_dpiScale,Now);_straightenTimer.Start();
+            }
             if(_tool=="select")
             {
                 var additive=input.Control||input.Shift;
@@ -411,10 +426,13 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
             }
             else if(_tool is "pen" or "highlighter" or "paint")
             {
-                _points.Add(p);
-                // The screen host stores physical overlay pixels, so compare movement in screen DIP.
-                if(_penHoldAnchor is { } anchor&&Math.Sqrt(Math.Pow(p.X-anchor.X,2)+Math.Pow(p.Y-anchor.Y,2))>12*_dpiScale)
-                {if(_screenPenStraight)DamageStrokeTail(true);_penHoldAnchor=p;_penHoldSince=Now;_screenPenStraight=false;_straightenTimer.Stop();_straightenTimer.Start();}
+                if(_points.Count==0||p.X!=_points[^1].X||p.Y!=_points[^1].Y)_points.Add(p);
+                var snapped=_screenHold.Preview is not null;
+                if(_snapEdge is null&&_screenHold.Move(p,1/_dpiScale,Now))
+                {
+                    if(snapped){DamageStrokeTail(true);_renderer.ResetLive();}
+                    if(!_straightenTimer.IsEnabled)_straightenTimer.Start();
+                }
             }
             if(regionalSelection)
             {
@@ -434,12 +452,12 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
             else if(_preview is not null)_session.AppendShape(_preview);
             else if(_points.Count>0&&_tool is "pen" or "highlighter" or "paint")
             {
-                IReadOnlyList<InkPoint> points=_screenPenStraight&&_points.Count>1?new[]{_points[0],_points[^1]}:_points;
+                IReadOnlyList<InkPoint> points=_screenHold.Preview??_points;
                 var bounds=VectorMath.ComputeBoundingBox(points,_width*_dpiScale);
-                if(_tool=="pen"&&_screenPenStraight)
+                if(_tool=="pen"&&_screenHold.Shape==HeldShape.Line)
                 {
                     var line=Styled(new BoardObject{Type="line",X=bounds.MinX,Y=bounds.MinY,Width=bounds.Width,Height=bounds.Height});
-                    ObjectHandles.SetEndpoints(line,_points[0],_points[^1]);AppendScreenInk(line);
+                    ObjectHandles.SetEndpoints(line,points[0],points[^1]);AppendScreenInk(line);
                 }
                 else
                 {
@@ -447,7 +465,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
                     item.SetCompletedInkPoints(points);AppendScreenInk(item);
                 }
             }
-            _straightenTimer.Stop();_penHoldAnchor=null;_screenPenStraight=false;_session.Commit();ClearObjectDrag();if(_marquee)DamageSelectedObjects();var committedDamage=_damage;RefreshScreenStyleButtons();_marquee=false;_points.Clear();_start=_last=null;_preview=null;_handle=null;_renderer.ResetLive();Changed();
+            _straightenTimer.Stop();_screenHold.Reset();_session.Commit();ClearObjectDrag();if(_marquee)DamageSelectedObjects();var committedDamage=_damage;RefreshScreenStyleButtons();_marquee=false;_points.Clear();_start=_last=null;_preview=null;_handle=null;_renderer.ResetLive();Changed();
             if(_tool=="select"&&_session.Selected is not null)FocusScreenChrome();
             if(partialCommit)
             {
@@ -475,12 +493,13 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     private BoardObject Styled(BoardObject item)
     {item.StrokeColor=_color;if(item.Type=="line")item.Extension=_screenExtension;if(item.Type=="arrow"){item.SolidArrow=true;item.ArrowHeadLength=Math.Max(16,_width*2.5)*_dpiScale;item.ArrowHeadWidth=Math.Max(10,_width*2.2)*_dpiScale;}item.StrokeWidth=_width*_dpiScale;item.Opacity=_tool=="highlighter"?_opacity*.4:_opacity;item.LineStyle=_dash;if(item.Type is "rect" or "circle" or "triangle" or "quadrilateral" or "diamond" or "pentagon" or "star")item.FillColor=_fill;if(item.Type=="tape"){item.StrokeColor=item.FillColor="#F59E0B";item.IsRevealed=false;}return item;}
     private static double Now=>Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
-    private void UpdateScreenStraightStroke(double now)
+    private void UpdateScreenHeldInk(double now)
     {
-        if(!IsActive||!_drawing||_penHoldAnchor is null||_start is null||now-_penHoldSince<StraightStrokeRecognizer.HoldSeconds)return;
-        if(!StraightStrokeRecognizer.IsEligible(_points,1/_dpiScale))return;
-        _screenPenStraight=true;
-        _straightenTimer.Stop();
+        if(!IsActive||!_drawing||_start is null)return;
+        var snapped=_screenHold.TryHold(_points,1/_dpiScale,now);
+        if(!_screenHold.Waiting)_straightenTimer.Stop();
+        if(!snapped)return;
+        _renderer.ResetLive();
         DamageStrokeTail(true);
         _dirty=true;
     }
@@ -570,12 +589,23 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
         if(!_benchmarkFullFrames)_target.CopyPixelsFromBitmap(_committed,(int)region.X,(int)region.Y,(int)region.X,(int)region.Y,(int)region.Width,(int)region.Height);
         using(var ds=_target.CreateDrawingSession())
         {
-            if(_benchmarkFullFrames){ds.Clear(blank);_renderer.Prune(sceneSession.Document.Objects);_renderer.RenderObjects(ds,ScreenSceneObjects(sceneSession.VisibleObjects),_viewport,_overlay.Width,_overlay.Height);}
+            if(_benchmarkFullFrames)
+            {
+                ds.Clear(blank);_renderer.Prune(sceneSession.Document.Objects);
+                // A drag lives outside the document. The independent full-frame
+                // reference must apply that displacement without using cached runs.
+                if(_objectDrag is not null)
+                {
+                    foreach(var item in ScreenSceneObjects(sceneSession.VisibleObjects).OrderBy(o=>o.ZIndex))
+                        _renderer.RenderPreview(ds,item,DragViewport(item),_overlay.Width,_overlay.Height);
+                }
+                else _renderer.RenderObjects(ds,ScreenSceneObjects(sceneSession.VisibleObjects),_viewport,_overlay.Width,_overlay.Height);
+            }
             using var clip=ds.CreateLayer(1,region);
             if(_preview is not null)_renderer.RenderPreview(ds,_preview,_viewport,_overlay.Width,_overlay.Height);
             if(_points.Count>0&&_tool is "pen" or "highlighter" or "paint" or "lasso")
             {
-                IReadOnlyList<InkPoint> livePoints=_screenPenStraight&&_points.Count>1?new[]{_points[0],_points[^1]}:_points;
+                IReadOnlyList<InkPoint> livePoints=_screenHold.Preview??_points;
                 _renderer.RenderWetInk(ds,livePoints,_viewport,_tool=="lasso"?"#39735A":_color,_tool=="lasso"?1:_width*_dpiScale,_tool=="highlighter"?_opacity*.4:_opacity,_tool=="lasso"?"dashed":_dash,new global::Windows.Foundation.Size(_overlay.Width,_overlay.Height));
             }
             if(_tool=="select"&&_textInput is null)foreach(var selected in _objectDrag?.Selected??_session.SelectedObjects)_renderer.RenderSelection(ds,selected,DragViewport(selected),_session.SelectedIds.Count==1);
@@ -589,6 +619,11 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
         }
         var x=(int)region.X;var y=(int)region.Y;var width=(int)region.Width;var height=(int)region.Height;
         _overlay.PresentBitmap(_target,x,y,width,height);_presentedBytes+=(long)width*height*4;_renderedFrames++;_lastRenderTimestamp=Stopwatch.GetTimestamp();
+        if(_pendingInkArrival!=0)
+        {
+            InputLatencyTrace.Record(InputStage.ScreenInkToPresent,Stopwatch.GetElapsedTime(_pendingInkArrival,_lastRenderTimestamp).TotalMilliseconds);
+            _pendingInkArrival=0;
+        }
         _captureOutput?.Present(_target);
         _dirty=false;_fullDamage=false;_damage=null;_caneWasAnimating=caneAnimating;_lastCaneDamage=caneDamage;_lastLaserDamage=laserDamage;_lastLaserTip=laserTip;_lastEraserDamage=eraserDamage;_lastMagnetDamage=magnetDamage;_lastRulerDamage=rulerDamage;_lastCompassDamage=compassDamage;
     }
@@ -597,13 +632,14 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     private void Changed(){_dirty=_fullDamage=_committedDirty=true;_committedDamage=null;RefreshScreenLayers();ApplySavingPreferences();}
     private void CancelGesture()
     {
+        _pendingInkArrival=0;
         var hadDrag=_objectDrag is not null;ClearObjectDrag();_selectionClickId=null;
         CancelRadial();_constructionPointer=null;
         if(_cane.Point is not null){_cane.Clear();CaneSound.Stop();_dirty=true;}
         if(_laser.Samples.Count>0){_laser.Release();_dirty=true;}
         CancelCircularEraser();
         CommitScreenStyle();var committedChanged=_session.HasTransaction||hadDrag;var previewVisible=_preview is not null||_points.Count>0;
-        _snapEdge=null;_rulerMoving=_rulerRotating=_rulerPivotMoving=false;FinishRulerStretch();_compassCenterMoving=_compassCenterMoved=_compassRadiusMoving=_compassPencilMoving=false;_compass.Prepare();_straightenTimer.Stop();_penHoldAnchor=null;_screenPenStraight=false;DamagePreview();_session.Cancel();_curveAnchors.Clear();_marquee=false;_points.Clear();_start=_last=null;_preview=null;_handle=null;_renderer.ResetLive();
+        _snapEdge=null;_rulerMoving=_rulerRotating=_rulerPivotMoving=false;FinishRulerStretch();_compassCenterMoving=_compassCenterMoved=_compassRadiusMoving=_compassPencilMoving=false;_compass.Prepare();_straightenTimer.Stop();_screenHold.Reset();DamagePreview();_session.Cancel();_curveAnchors.Clear();_marquee=false;_points.Clear();_start=_last=null;_preview=null;_handle=null;_renderer.ResetLive();
         if(committedChanged){_dirty=_fullDamage=_committedDirty=true;_damage=null;}else if(previewVisible){_dirty=true;_fullDamage=true;}
     }
     private async Task<bool> SaveAsync()
@@ -732,7 +768,7 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
             AppWindow.Resize(new SizeInt32((int)(320*_dpiScale),(int)(72*_dpiScale)));AppWindow.Show();Activate();await Task.Delay(32);
             if(!await SaveAsync())return false;
             if(_session.IsDirty){_status.Text=T("尚有變更");return false;}
-            CloseCaptureOutput();IsActive=false;_renderTimer.Stop();_focusRememberTimer.Stop();_saveTimer.Stop();await SaveChromePreferencesAsync();_overlay.Hide();AppWindow.Hide();_laser.Clear();DisposeEraserPatch();_target?.Dispose();_target=null;_committed?.Dispose();_committed=null;_renderer.ClearCache();_sessionLease?.Dispose();_sessionLease=null;
+            CloseCaptureOutput();IsActive=false;_renderTimer.Stop();_focusRememberTimer.Stop();_saveTimer.Stop();await SaveChromePreferencesAsync();_overlay.Hide();AppWindow.Hide();_laser.Clear();_committedDamage=null;_target?.Dispose();_target=null;_committed?.Dispose();_committed=null;_renderer.ClearCache();_sessionLease?.Dispose();_sessionLease=null;
             _owner.AppWindow.Show();_owner.Activate();return true;
         }
         catch(Exception error){_status.Text=T("註記保存失敗，內容仍保留：")+error.Message;return false;}
@@ -740,6 +776,6 @@ internal sealed partial class ScreenAnnotationWindow : Window, IDisposable
     }
     public void Dispose()
     {
-        if(_disposed)return;CloseCaptureOutput();_quickPalette?.Dispose();StopOperateRadial();ClearObjectDrag();CloseFloatingTeachingTools();_customizeToolbarWindow?.Close();_customizeToolbarWindow=null;_radialSaveTimer.Stop();_radialSettings?.Close();CancelRadial();CancelCircularEraser();FinishScreenText();_disposed=true;_captureCancellation?.Cancel();_renderTimer.Stop();_focusRememberTimer.Stop();_straightenTimer.Stop();_saveTimer.Stop();_styleCommitTimer.Stop();DisposeEraserPatch();_target?.Dispose();_committed?.Dispose();_renderer.Dispose();_sessionLease?.Dispose();_sessionLease=null;_overlay.Dispose();Close();
+        if(_disposed)return;CloseCaptureOutput();_quickPalette?.Dispose();StopOperateRadial();ClearObjectDrag();CloseFloatingTeachingTools();_customizeToolbarWindow?.Close();_customizeToolbarWindow=null;_radialSaveTimer.Stop();_radialSettings?.Close();CancelRadial();CancelCircularEraser();FinishScreenText();_disposed=true;_captureCancellation?.Cancel();_renderTimer.Stop();_focusRememberTimer.Stop();_straightenTimer.Stop();_saveTimer.Stop();_styleCommitTimer.Stop();_committedDamage=null;_target?.Dispose();_committed?.Dispose();_renderer.Dispose();_sessionLease?.Dispose();_sessionLease=null;_overlay.Dispose();Close();
     }
 }

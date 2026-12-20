@@ -40,11 +40,23 @@ internal sealed partial class ScreenAnnotationWindow
                 ChooseScreenTool(brush);
                 OnPointer(new("down",300,330));
                 for(var i=1;i<=6;i++)OnPointer(new("move",300+i*18,330+i%2));
-                UpdateScreenStraightStroke(_penHoldSince+StraightStrokeRecognizer.HoldSeconds+.01);
-                Check(_screenPenStraight,"Screen hold did not straighten "+brush);
+                UpdateScreenHeldInk(_screenHold.Since+StraightStrokeRecognizer.HoldSeconds+.01);
+                Check(_screenHold.Shape==HeldShape.Line,"Screen hold did not straighten "+brush);
                 OnPointer(new("up",408,330));
                 Check(_session.Document.Objects.Last() is {ParsedPoints.Count:2} stroke&&stroke.Type==brush,"Straightened stroke lost its brush type");
             }
+            ChooseScreenTool("pen");
+            var beforeBox=_session.Document.Objects.Count;
+            OnPointer(new("down",240,200));
+            for(var i=1;i<=12;i++)OnPointer(new("move",240+i*12,200));
+            for(var i=1;i<=10;i++)OnPointer(new("move",384,200+i*10));
+            for(var i=1;i<=12;i++)OnPointer(new("move",384-i*12,300));
+            for(var i=1;i<=10;i++)OnPointer(new("move",240,300-i*10));
+            UpdateScreenHeldInk(_screenHold.Since+.55);
+            Check(_screenHold.Shape==HeldShape.Rectangle&&_session.Document.Objects.Count==beforeBox,"Held box preview must not change document");
+            Render();OnPointer(new("up",240,200));Render();
+            Check(_session.Document.Objects.Count==beforeBox+1&&_session.Document.Objects.Last().Type=="stroke","Box must remain erasable ink");
+            _session.Undo();Check(_session.Document.Objects.Count==beforeBox,"One undo must remove one held shape");
             _session.Open(new(){Objects=[new(){Id="erase-me",Type="rect",X=100,Y=100,Width=40,Height=40,FillColor="#5F9E71"},new(){Id="below",Type="rect",X=80,Y=80,Width=100,Height=100,IsLocked=true,StrokeColor="#336699",FillColor="#336699",ZIndex=-1}]});
             ChooseScreenTool("eraser");_eraserWhole=true;_eraserSize=40;Changed();Render();
             OnPointer(new("down",110,110));var gesture=_circularEraser??throw new Exception("No eraser gesture");
@@ -66,7 +78,8 @@ internal sealed partial class ScreenAnnotationWindow
             ShowScreenCustomizeToolbarWindow();Check(IsAuxiliaryToolWindow(_customizeToolbarWindow!.Handle),"Customize window mistaken for external app");
             _customizeToolbarWindow.Close();_timerCoordinator.TogglePlayPause();EnsureScreenTimerTick();Check(_screenTimerTick!.IsEnabled,"Running timer did not tick");
             CloseFloatingTeachingTools();Check(!_screenTimerTick.IsEnabled&&_timerCoordinator.Status!=TimerStatus.Running,"Screen close left timer running");
-            Changed();return new{assertions,pixelFrames,text,rulerLatch=true,eraserInsertion=true,independentUndo=true,staleEditRejected=true,auxiliaryWindows=true,timerStopped=true};
+            var switchTools=CanvasInteractionChecks.SwitchTools(ChooseScreenTool,()=>_tool);
+            Changed();return new{assertions,pixelFrames,text,switchTools,rulerLatch=true,eraserInsertion=true,independentUndo=true,staleEditRejected=true,auxiliaryWindows=true,timerStopped=true};
         }
         finally{await StopAsync();}
     }

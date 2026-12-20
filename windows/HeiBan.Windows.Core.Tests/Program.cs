@@ -977,6 +977,8 @@ ObjectDragChecks.Run(Check);
 OperateRightGestureChecks.Run(Check);
 ToolbarIconStyleChecks.Run(Check);
 CursorCaneChecks.Run(Check);
+HeldInkChecks.Run(Check);
+EraseHistoryChecks.Run(Check);
 ShapeConstraintChecks.Run(Check);
 Console.WriteLine($"PASS: {checks} Windows interaction geometry, screenshot coordinator, calculator, compass/arc, timer & offline guide checks");
 

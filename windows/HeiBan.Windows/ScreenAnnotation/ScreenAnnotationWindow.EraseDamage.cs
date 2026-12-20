@@ -57,39 +57,26 @@ internal sealed partial class ScreenAnnotationWindow
         else if(_committedDamage is { } old){left=Math.Min(left,old.Left);top=Math.Min(top,old.Top);_committedDamage=new(left,top,Math.Max(right,old.Right)-left,Math.Max(bottom,old.Bottom)-top);}
         _dirty=_committedDirty=true;AddScreenDamage(region);
     }
-    private CanvasRenderTarget? _eraserPatch;
-    private int _eraserPatchWidth,_eraserPatchHeight;
-    private readonly ViewportTransform _eraserPatchView=new();
-    private void DisposeEraserPatch(){_eraserPatch?.Dispose();_eraserPatch=null;_eraserPatchWidth=_eraserPatchHeight=0;_committedDamage=null;}
     private void RebuildCommitted(EditorSession sceneSession,global::Windows.UI.Color blank)
     {
         if(_objectDrag is null)_renderer.Prune(sceneSession.Document.Objects);
-        if(!_fullDamage&&_committedDamage is { } region)
+        using var ds=_committed!.CreateDrawingSession();
+        Rect? damage=_fullDamage?null:_committedDamage;
+        if(damage is {} region)
         {
-            var width=(int)region.Width;var height=(int)region.Height;
-            if(_eraserPatch is null||width>_eraserPatchWidth||height>_eraserPatchHeight)
-            {
-                _eraserPatchWidth=Math.Min(_overlay.Width,Math.Max(width,Math.Max(256,_eraserPatchWidth*2)));
-                _eraserPatchHeight=Math.Min(_overlay.Height,Math.Max(height,Math.Max(256,_eraserPatchHeight*2)));
-                _eraserPatch?.Dispose();_eraserPatch=new CanvasRenderTarget(_committed!,_eraserPatchWidth,_eraserPatchHeight,96);
-            }
-            // Clear a separate reusable GPU surface, then copy its exact pixels. A
-            // transparent fill inside an opacity layer cannot reliably erase old pixels.
-            _eraserPatchView.X=_viewport.X-region.X;_eraserPatchView.Y=_viewport.Y-region.Y;_eraserPatchView.Zoom=_viewport.Zoom;
-            using(var ds=_eraserPatch.CreateDrawingSession())
-            {
-                ds.Clear(blank);
-                if(_objectDrag is { } drag)(_objectDragRenderer??=new()).Draw(ds,_committed!,_renderer,drag,_viewport,_overlay.Width,_overlay.Height,new(-(float)region.X,-(float)region.Y));
-                else _renderer.RenderObjects(ds,ScreenSceneObjects(sceneSession.DrawingObjects),_eraserPatchView,width,height);
-            }
-            _committed!.CopyPixelsFromBitmap(_eraserPatch,(int)region.X,(int)region.Y,0,0,width,height);
+            // Rasterize antialiased edges in the same device coordinates as a full
+            // draw. Translating into a small patch can change rounding by one alpha
+            // level. Copy the clear color before clipping so old pixels are replaced.
+            ds.Blend=CanvasBlend.Copy;
+            ds.FillRectangle(region,blank);
+            ds.Blend=CanvasBlend.SourceOver;
         }
+        else ds.Clear(blank);
+        using var clip=damage is {} area?ds.CreateLayer(1,area):null;
+        if(_objectDrag is {} drag)
+            (_objectDragRenderer??=new()).Draw(ds,_committed!,_renderer,drag,_viewport,_overlay.Width,_overlay.Height);
         else
-        {
-            using var ds=_committed!.CreateDrawingSession();ds.Clear(blank);
-            if(_objectDrag is { } drag)(_objectDragRenderer??=new()).Draw(ds,_committed!,_renderer,drag,_viewport,_overlay.Width,_overlay.Height);
-            else _renderer.RenderObjects(ds,ScreenSceneObjects(sceneSession.DrawingObjects),_viewport,_overlay.Width,_overlay.Height);
-        }
+            _renderer.RenderObjects(ds,ScreenSceneObjects(sceneSession.DrawingObjects),_viewport,_overlay.Width,_overlay.Height,damage);
         _committedDamage=null;_committedDirty=false;_committedBuilds++;
     }
     private IEnumerable<BoardObject> ScreenSceneObjects(IEnumerable<BoardObject> objects)

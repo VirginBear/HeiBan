@@ -140,7 +140,7 @@ public partial class MainWindow
             if(working?.Changed==true&&_session.Generation==_boardEraserBaseGeneration&&_session.DocumentEpoch==_boardEraserDocumentEpoch)
             {
                 using var trace=InputLatencyTrace.Measure(InputStage.EraserCommit);
-                _session.Begin();_session.Document.Objects=_boardEraserDraft.Document.Objects;_session.Commit();
+                _session.CommitEraserPreview(_boardEraserDraft.Document.Objects);
             }
         }
         finally

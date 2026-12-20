@@ -15,7 +15,11 @@ internal sealed class EraserCandidateIndex
     // registering fragments never mutates the collection being enumerated.
     private readonly HashSet<BoardObject> _seen=new(ReferenceEqualityComparer.Instance);
     private readonly List<BoardObject> _hits=[];
-    internal EraserCandidateIndex(IEnumerable<BoardObject> objects){foreach(var item in objects)Add(item);}
+    internal EraserCandidateIndex(IEnumerable<BoardObject> objects)
+    {
+        if(objects.TryGetNonEnumeratedCount(out var count))_entries.EnsureCapacity(count);
+        foreach(var item in objects)Add(item);
+    }
     internal void Add(BoardObject item)
     {
         var bounds=RectangularEraser.ConservativeBounds(item);

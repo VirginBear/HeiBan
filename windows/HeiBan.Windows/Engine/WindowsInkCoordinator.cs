@@ -9,29 +9,20 @@ public sealed class WindowsInkCoordinator
     private readonly List<InkPoint> _points = [];
     private ulong _lastTimestamp;
     private uint _pointer;
-    private InkPoint? _holdAnchor;
-    private double _holdSince;
-    private bool _straight;
-    private int _straightCheckedCount=-1;
+    private readonly HeldInk _hold=new();
     private static double Now=>System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;
     public Func<InkPoint, InkPoint>? Projection { get; set; }
     public bool IsDrawing { get; private set; }
     public ulong LastTimestamp=>_lastTimestamp;
-    public bool IsStraight=>_straight;
-    public IReadOnlyList<InkPoint> ActiveStrokePoints => _straight&&_points.Count>1?new[]{_points[0],_points[^1]}:_points;
-    public bool TrySnapStraight(double zoom)
-    {
-        if(!IsDrawing||_straight||Projection is not null||_points.Count<5||Now-_holdSince<StraightStrokeRecognizer.HoldSeconds)return false;
-        if(_straightCheckedCount==_points.Count)return false;
-        _straightCheckedCount=_points.Count;
-        if(!StraightStrokeRecognizer.IsEligible(_points,zoom))return false;
-        _straight=true;return true;
-    }
+    public bool IsStraight=>_hold.Shape==HeldShape.Line;
+    public bool WaitingForHold=>IsDrawing&&Projection is null&&_hold.Waiting;
+    public IReadOnlyList<InkPoint> ActiveStrokePoints => _hold.Preview??_points;
+    public bool TrySnapHeldInk(double zoom)=>WaitingForHold&&_hold.TryHold(_points,zoom,Now);
     public bool ProcessPointerDown(PointerPoint point, ViewportTransform viewport)
     {
         // Touch draws no ink; reserve it for navigation and ignore palm contacts during pen use.
         if (point.PointerDeviceType == PointerDeviceType.Touch || IsDrawing) return false;
-        _pointer = point.PointerId; _lastTimestamp = 0; _points.Clear(); IsDrawing = true;_straight=false;_straightCheckedCount=-1;_holdAnchor=null;_holdSince=Now;
+        _pointer = point.PointerId; _lastTimestamp = 0; _points.Clear(); IsDrawing = true;_hold.Reset();
         Append(point, viewport); return true;
     }
     public void ProcessPointerUpdate(IEnumerable<PointerPoint> points, ViewportTransform viewport)
@@ -52,11 +43,12 @@ public sealed class WindowsInkCoordinator
     {
         if (_points.Count > 0 && p.Timestamp <= _lastTimestamp) return;
         _lastTimestamp = p.Timestamp;
-        var world = viewport.ScreenToWorld(p.Position.X, p.Position.Y);
-        world.Pressure = p.PointerDeviceType == PointerDeviceType.Pen ? p.Properties.Pressure : 1;
-        world.TiltX = p.Properties.XTilt; world.TiltY = p.Properties.YTilt;
-        if(_holdAnchor is null||Math.Sqrt(Math.Pow(world.X-_holdAnchor.X,2)+Math.Pow(world.Y-_holdAnchor.Y,2))*viewport.Zoom>12)
-        {_holdAnchor=world;_holdSince=Now;_straight=false;}
+        var position=p.Position;
+        var world=viewport.ScreenToWorld(position.X,position.Y);
+        var properties=p.Properties;
+        world.Pressure=p.PointerDeviceType==PointerDeviceType.Pen?properties.Pressure:1;
+        world.TiltX=properties.XTilt;world.TiltY=properties.YTilt;
+        if(Projection is null)_hold.Move(world,viewport.Zoom,Now);
         if (_points.Count > 0 && Math.Abs(world.X-_points[^1].X)+Math.Abs(world.Y-_points[^1].Y)<0.001) return;
         if (Projection is not null) world = Projection(world);
         _points.Add(world);
@@ -67,5 +59,5 @@ public sealed class WindowsInkCoordinator
         Append(point, viewport); IsDrawing = false;
         var result = ActiveStrokePoints.ToArray(); _points.Clear(); return result;
     }
-    public void Cancel() { IsDrawing = false; _points.Clear();_straight=false;_holdAnchor=null; }
+    public void Cancel() { IsDrawing = false; _points.Clear();_hold.Reset(); }
 }

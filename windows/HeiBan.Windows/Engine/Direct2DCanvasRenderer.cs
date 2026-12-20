@@ -137,9 +137,12 @@ public sealed partial class Direct2DCanvasRenderer : IDisposable
         }
         ds.Transform=save;
     }
-    public void RenderObjects(CanvasDrawingSession ds,IEnumerable<BoardObject> objects,ViewportTransform vp,float width,float height)
+    public void RenderObjects(CanvasDrawingSession ds,IEnumerable<BoardObject> objects,ViewportTransform vp,float width,float height,
+        global::Windows.Foundation.Rect? damage=null)
     {
-        var world=new VectorMath.RectBounds(-vp.X/vp.Zoom,-vp.Y/vp.Zoom,(width-vp.X)/vp.Zoom,(height-vp.Y)/vp.Zoom);
+        // Restrict candidate lookup without shifting the drawing transform.
+        var world=new VectorMath.RectBounds(((damage?.Left??0)-vp.X)/vp.Zoom,((damage?.Top??0)-vp.Y)/vp.Zoom,
+            ((damage?.Right??width)-vp.X)/vp.Zoom,((damage?.Bottom??height)-vp.Y)/vp.Zoom);
         var old=ds.Transform; var view=Matrix3x2.CreateScale((float)vp.Zoom)*Matrix3x2.CreateTranslation((float)vp.X,(float)vp.Y);
         // Only a fresh session ordered view can share this UI-thread index. Snapshot/export enumerables
         // retain the scan fallback; single previews bypass the index entirely.

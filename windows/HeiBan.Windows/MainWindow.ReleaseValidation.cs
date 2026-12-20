@@ -30,6 +30,9 @@ public partial class MainWindow
             var screen=await _screenAnnotation!.ValidateRelease110Async();
             await OpenAsync(new(){Board=new(){Title="HeiBan 1.1.0 QA",CanvasMode="infinite",GridStyle="dots"},Objects=[new(){Type="text",X=160,Y=180,Width=600,Height=100,Text="HeiBan 1.1.0 · More menu",FontSize=28}]});
             await Task.Delay(250);var text=await ValidateMainTextAsync();var icons=0;
+            var switchTools=CanvasInteractionChecks.SwitchTools(ActivateTool,()=>_tool);
+            ActivateTool("select");
+            var erase=await CanvasInteractionChecks.EraseAsync();
             var brushColorChecks=Views.ToolIcons.ValidateBrushColorArtwork();
             using var sheet=new CanvasRenderTarget(CanvasSurface,900,700,96);
             using var drawing=sheet.CreateDrawingSession();drawing.Clear(Microsoft.UI.Colors.White);
@@ -49,7 +52,7 @@ public partial class MainWindow
                 }
                 finally{menu.Opened-=onOpened;}
             }
-            await File.WriteAllTextAsync(Path.Combine(output,"release110-result.json"),JsonSerializer.Serialize(new{success=true,screen,text,brushColorChecks,svgIconsParsed=icons,hardwarePointer="Not measured",scope="Native WinUI/Win2D isolated self-checks; no Store installation/WACK"},new JsonSerializerOptions{WriteIndented=true}));
+            await File.WriteAllTextAsync(Path.Combine(output,"release110-result.json"),JsonSerializer.Serialize(new{success=true,screen,text,switchTools,erase,brushColorChecks,svgIconsParsed=icons,hardwarePointer="Not measured",scope="Native WinUI/Win2D isolated self-checks; no Store installation/WACK"},new JsonSerializerOptions{WriteIndented=true}));
         }
         catch(Exception error)
         {

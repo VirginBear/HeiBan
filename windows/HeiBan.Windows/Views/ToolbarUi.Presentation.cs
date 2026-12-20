@@ -51,7 +51,10 @@ internal static partial class ToolbarUi
 
     internal static void LabelMode(Button button, string key, bool labels, double iconSize, bool vertical = false, double scale = 1)
     {
-        ButtonParents.GetValue(button, _ => new()).Scale = scale;
+        var state=ButtonParents.GetValue(button, _ => new());
+        var layout=(key,labels,iconSize,vertical,scale,Language);
+        if(state.Layout==layout&&ReferenceEquals(state.Content,button.Content))return;
+        state.Layout=layout;state.Content=button.Content;state.Scale=scale;
         button.Width = (labels ? (vertical ? SideToolbarWidth : 84) : iconSize) * scale;
         button.Height = (labels ? (vertical ? 52 : 72) : iconSize) * scale;
         button.MinWidth = button.MinHeight = 0;
@@ -66,7 +69,7 @@ internal static partial class ToolbarUi
             if (panel is null) { ScaleIcon(button.Content as UIElement, scale); return; }
             var icon = panel.Children[0];
             panel.Children.RemoveAt(0);
-            button.Content = icon;
+            state.Content=button.Content = icon;
             ScaleIcon(icon, scale);
             return;
         }
@@ -78,7 +81,7 @@ internal static partial class ToolbarUi
             panel = new StackPanel { Tag = "toolbar-label", HorizontalAlignment = HorizontalAlignment.Center };
             panel.Children.Add(icon ?? new TextBlock());
             panel.Children.Add(new TextBlock { FontSize = 11, TextAlignment = TextAlignment.Center });
-            button.Content = panel;
+            state.Content=button.Content = panel;
         }
 
         panel.Spacing = (vertical ? 2 : 5) * scale;
@@ -100,7 +103,13 @@ internal static partial class ToolbarUi
         else if(button.Content is ColorIcon colored)colored.Icon.Content=icon;
         else button.Content=icon;
     }
-    private sealed class ButtonParent {internal Panel? Owner; internal double Scale = 1;}
+    private sealed class ButtonParent
+    {
+        internal Panel? Owner;
+        internal double Scale=1;
+        internal (string Key,bool Labels,double IconSize,bool Vertical,double Scale,string Language)? Layout;
+        internal object? Content;
+    }
     private static readonly ConditionalWeakTable<Button,ButtonParent> ButtonParents=new();
     private static void AttachButton(Panel parent,Button button)
     {

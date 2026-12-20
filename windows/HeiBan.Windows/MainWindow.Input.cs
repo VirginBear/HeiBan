@@ -202,7 +202,10 @@ public partial class MainWindow
         else if(_tool is "text" or "sticky")
         {
             var o=Styled(new BoardObject{Type=_tool,X=_start.X,Y=_start.Y,Width=240,Height=_tool=="sticky"?200:100,FillColor=_tool=="sticky"?"#fff0ab":"none",Text="",FontSize=18});
-            _tool="select";_gesture=false;CanvasSurface.ReleasePointerCaptures();StartText(o,true);
+            var existing=_session.HitSelection(_start,0);
+            var edit=existing is {IsLocked:not true}&&existing.Type==_tool;
+            _tool="select";_gesture=false;CanvasSurface.ReleasePointerCaptures();
+            StartText(edit?existing!:o,!edit);
         }
         else
         {
@@ -262,7 +265,14 @@ public partial class MainWindow
         // to manipulation tools, not the high-frequency ink path.
         if(_gesture&&p.PointerId==_pointerId&&_ink.IsDrawing)
         {
+            var wasWaiting=_ink.WaitingForHold;
+            var before=_ink.ActiveStrokePoints;
             _ink.ProcessPointerUpdate(e.GetIntermediatePoints(CanvasSurface),_viewport);
+            if(!wasWaiting&&_ink.WaitingForHold)
+            {
+                if(!ReferenceEquals(before,_ink.ActiveStrokePoints))_renderer.ResetLive();
+                UpdateTeachingTimer();
+            }
             if(InputLatencyTrace.Enabled&&_ink.ActiveStrokePoints is {Count:>0} points)
             {
                 var last=points[^1];var at=_viewport.WorldToScreen(last.X,last.Y);

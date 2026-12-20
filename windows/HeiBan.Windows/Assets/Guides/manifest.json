@@ -48,80 +48,80 @@
       "file": "zh-TW.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 39109,
-      "sha256": "53dda1df09fd9a2e5b2f5054ba8baf3217ca095eafbea754de4b4ee3ab1c724c"
+      "bytes": 39421,
+      "sha256": "c9cbe023f70f3277f17887135da2c438e8818881b567747b6ef8374c46a41120"
     },
     {
       "language": "zh-CN",
       "file": "zh-CN.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 39097,
-      "sha256": "aaa62dd0e7dc0c06c2df9ac33777a1695308a1f73c6616aa9aa6c4900637df35"
+      "bytes": 39409,
+      "sha256": "43a6dfb7a0ef3ffe3153a39bcb64206368c0a9f4d07914ab4901a7e2f9e17ff6"
     },
     {
       "language": "en",
       "file": "en.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 44747,
-      "sha256": "7716e893e80dacfb83be6bcf33c831e1ff82b7a91c710fae894b38e287abfd34"
+      "bytes": 45052,
+      "sha256": "4106e1e396bccd46c3727e83486bb5bb1c072bc18be638fe24dce95b2697938d"
     },
     {
       "language": "ja",
       "file": "ja.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 50385,
-      "sha256": "d7a0ec6616f8e14267a0cd8819eb5f6d7ad45469dfeb63ffaa82ac1a778926a8"
+      "bytes": 50762,
+      "sha256": "fe515069b7685e5a0b11dcfde4677d9ebbe382e1c49481e41673df1af56dc87e"
     },
     {
       "language": "ko",
       "file": "ko.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 48751,
-      "sha256": "8d168854d59f1c578d4bc0a005d2d57d8652b0587b592894a78a5ed4ada6557d"
+      "bytes": 49146,
+      "sha256": "281f94a777a301265bf9e02687bca3aa39ded41aa784592820fc3caabb68691d"
     },
     {
       "language": "es",
       "file": "es.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 43925,
-      "sha256": "87c4ed578594cffdfb4e1eb1f9a2675b924109e972a6fa11e12c5f220aa12764"
+      "bytes": 44214,
+      "sha256": "5c0642f028bb9d309ed202e54ab92011a0603fc0ef2445ce104b4cf514f5db01"
     },
     {
       "language": "fr",
       "file": "fr.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 45360,
-      "sha256": "75c7e2637cbcdc02ba275b8a19bf45d543253b299892fc3001305b459142e6fa"
+      "bytes": 45698,
+      "sha256": "8ed2088eb6b0afd8c7d1cccd2c5f169dc3b523a979f43e5100c969d2d84825d5"
     },
     {
       "language": "de",
       "file": "de.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 44150,
-      "sha256": "5a1c2bad5aa8e990a3e9fcaa32230919644cfea815fb7189040980af724f08fa"
+      "bytes": 44548,
+      "sha256": "300ae1f44327f8e9332968534927c0ddccace35b9a37a55f52be3e0f2482423f"
     },
     {
       "language": "pt-BR",
       "file": "pt-BR.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 41663,
-      "sha256": "4634ed1eb7ef1dd5ca2910baafb64b837e0bb9c40bb7829cd6c7b8b656335b06"
+      "bytes": 41985,
+      "sha256": "802aa912c03dd17850657fd242400573e9d59c9a0675e329256cc09a07d27eb4"
     },
     {
       "language": "ar",
       "file": "ar.html",
       "sections": 26,
       "paragraphs": 90,
-      "bytes": 58215,
-      "sha256": "63d531f8675459ed697157b303006e803913ae122cbfac4409c33043473237c0"
+      "bytes": 58690,
+      "sha256": "c9a652bc5fd08b8c0e520aaab9d6bbf65dadfd07c5dc8287af4400d8f603f380"
     }
   ],
   "screenshots": [
@@ -146,8 +146,8 @@
     {
       "language": "zh-TW",
       "file": "QuickStart-zh-TW.heiban",
-      "bytes": 118811,
-      "sha256": "587ab41676dcf5bebb5c3269432cd7e9154f5c45fb37fec273333782be0134b4",
+      "bytes": 119124,
+      "sha256": "3ae36300a93668fc0550b6f12ddffbc46d235a1df4a9033c6905af3439f2730a",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -187,8 +187,8 @@
     {
       "language": "zh-CN",
       "file": "QuickStart-zh-CN.heiban",
-      "bytes": 118811,
-      "sha256": "5211b63751efdd0436016b9353ceece9cafc6264e3604fc7c0c00a6a7b81ad20",
+      "bytes": 119124,
+      "sha256": "027d9770a43735f25aaf1ad52b1ebac86158ee36019fe969dc7e5f94ebaf78b4",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -228,8 +228,8 @@
     {
       "language": "en",
       "file": "QuickStart-en.heiban",
-      "bytes": 124410,
-      "sha256": "4b13698da9c7fa3c798969e68dbb412d2579c5bedec902046a8e30ef25b2c81f",
+      "bytes": 124715,
+      "sha256": "83a60760f96a3225a9b49bb8f40616af50234e36b58c23c1f2fbbce9467164f5",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -269,8 +269,8 @@
     {
       "language": "ja",
       "file": "QuickStart-ja.heiban",
-      "bytes": 130430,
-      "sha256": "4ff285c9f1f4c5b833b1f7c8788ad89b66ca8c9caf54774981a616cc9558ff4d",
+      "bytes": 130787,
+      "sha256": "010f407175e7693a84ce13f5be308f2bd95d90f7823d8264407efd94a11801d4",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -310,8 +310,8 @@
     {
       "language": "ko",
       "file": "QuickStart-ko.heiban",
-      "bytes": 128502,
-      "sha256": "d21d1eaa91d918b40d55bf589d58299d6c2703debcf0bd434ca090d00d0ea7bd",
+      "bytes": 128877,
+      "sha256": "e00dcef9bde1b71becf0e9f5333b5c902415880bf50bc5d493698b25ebf0070f",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -351,8 +351,8 @@
     {
       "language": "es",
       "file": "QuickStart-es.heiban",
-      "bytes": 123936,
-      "sha256": "66f5849a91dde113aa50c7c9f35bc4b4fed76e7ccb5256698b80475ceeeeb786",
+      "bytes": 124225,
+      "sha256": "c922e79abe2e10a1550c690667221cfca4bb272352f92ae4e1f01a90114d18e1",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -392,8 +392,8 @@
     {
       "language": "fr",
       "file": "QuickStart-fr.heiban",
-      "bytes": 124991,
-      "sha256": "57a753db88577bac9429f16d059d7e57d31042a9546f49cc7ee955a4512135d4",
+      "bytes": 125329,
+      "sha256": "9fedf6d5de1f5b816238e931e0e73aab407653170cc5f3c1ce9330886b5b7b2a",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -433,8 +433,8 @@
     {
       "language": "de",
       "file": "QuickStart-de.heiban",
-      "bytes": 124136,
-      "sha256": "5701787414be54c6d0acf2d0f2350de0efdd6ec362c2da2417b23e3d73edf6b5",
+      "bytes": 124534,
+      "sha256": "37ee30c4531e17f02ceec9d6a35c97e1efc5ab62f30780f9226ba83ffd90855a",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -474,8 +474,8 @@
     {
       "language": "pt-BR",
       "file": "QuickStart-pt-BR.heiban",
-      "bytes": 122052,
-      "sha256": "0ebe03031ead94be182712592716298f5e416f6cebb0ec103eb835c03d6c28e7",
+      "bytes": 122374,
+      "sha256": "6c7eff5976a806000172f73611b65bce9a48ddef2e3f0c54de532ef7016e3dca",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [
@@ -515,8 +515,8 @@
     {
       "language": "ar",
       "file": "QuickStart-ar.heiban",
-      "bytes": 138649,
-      "sha256": "dec59bc98d6dd0fe2de0f47c73e6bdd1c3cbe76b27bb8d7883694b1036753ba1",
+      "bytes": 139125,
+      "sha256": "6459dc84ab74bbe43158b8a95930ebcbfd2fe0914cba522f514f57dc42b6ab6f",
       "canvasMode": "infinite",
       "chapters": 26,
       "toolKeys": [

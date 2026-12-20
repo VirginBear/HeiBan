@@ -27,6 +27,13 @@ public partial class MainWindow
         var colorButton=FindEditingControl<Button>(TextToolbarPage.Content as DependencyObject,
             button=>AutomationProperties.GetAutomationId(button)=="text-color");
         if(colorButton?.Content is not Ellipse)throw new InvalidOperationException("Text color must use a circle.");
+        foreach(var id in new[]{"text-whole","text-background","text-highlight"})
+        {
+            var quick=FindEditingControl<Button>(TextToolbarPage.Content as DependencyObject,
+                button=>AutomationProperties.GetAutomationId(button)==id);
+            if(quick is null||quick.ActualWidth<=0||quick.ActualHeight<=0)
+                throw new InvalidOperationException("Missing primary text control "+id);
+        }
         var format=_editor.TextDocument.GetRange(0,2).CharacterFormat;
         format.ForegroundColor=Microsoft.UI.Colors.Red;
         format.Size=30;
@@ -59,7 +66,12 @@ public partial class MainWindow
         _editor.ApplyCharacterFormat(f=>f.Italic=Microsoft.UI.Text.FormatEffect.On);
         if(_editor.TextDocument.GetRange(0,_editor.Text.Length).CharacterFormat.Italic!=Microsoft.UI.Text.FormatEffect.On)
             throw new InvalidOperationException("Whole text scope missed characters.");
-        _editor.SetWholeTextScope(false);
+        _editor.TextDocument.Selection.SetRange(3,4);
+        await Task.Delay(60);
+        _editor.ApplyCharacterFormat(f=>f.Bold=Microsoft.UI.Text.FormatEffect.On);
+        if(_editor.TextDocument.GetRange(3,4).CharacterFormat.Bold!=Microsoft.UI.Text.FormatEffect.On||
+           _editor.TextDocument.GetRange(0,1).CharacterFormat.Bold==Microsoft.UI.Text.FormatEffect.On)
+            throw new InvalidOperationException("New selection did not leave whole-box formatting.");
         _editor.TextDocument.Selection.SetRange(0,0);
         _editor.SyncStyle(_editingObject!);
         if(!_editor.TextDocument.Selection.CharacterFormat.ForegroundColor.Equals(Microsoft.UI.Colors.Red))

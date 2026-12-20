@@ -35,7 +35,7 @@ internal sealed partial class ScreenAnnotationWindow
         {
             var snapshot=await gesture.CompleteAsync();
             if(ReferenceEquals(_circularEraser,gesture)&&snapshot is not null&&gesture.Matches(_session))
-            {using var trace=InputLatencyTrace.Measure(InputStage.EraserCommit);_session.Begin();_session.Document.Objects=snapshot.Objects;_session.Commit();}
+            {using var trace=InputLatencyTrace.Measure(InputStage.EraserCommit);_session.CommitEraserPreview(snapshot.Objects);}
             else if(ReferenceEquals(_circularEraser,gesture)&&snapshot is not null)
             {
                 CancelCircularEraser();

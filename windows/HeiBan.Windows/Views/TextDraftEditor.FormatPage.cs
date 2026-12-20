@@ -36,12 +36,12 @@ internal sealed partial class TextDraftEditor
     // Preserve the user's character range when focus moves into a toolbar picker.
     private ITextRange FormatTarget()
     {
-        var length=Text.Length;
-        if(_wholeText&&length>0)return TextDocument.GetRange(0,length);
-        var start=Math.Clamp(_formatStart,0,length);var end=Math.Clamp(_formatEnd,start,length);
-        return start==end?TextDocument.Selection:TextDocument.GetRange(start,end);
+        // Native positions already follow RichEdit line endings and UTF-16.
+        // Avoid copying the entire document on every caret movement.
+        if(_wholeText){var length=Text.Length;if(length>0)return TextDocument.GetRange(0,length);}
+        return _formatStart==_formatEnd?TextDocument.Selection:TextDocument.GetRange(_formatStart,_formatEnd);
     }
-    internal void SetWholeTextScope(bool whole)=>_wholeText=whole;
+    internal void SetWholeTextScope(bool whole){_wholeText=whole;FormatReady?.Invoke();}
     internal void ApplyCharacterFormat(Action<ITextCharacterFormat> apply)
     {
         _formatting=true;TextDocument.BatchDisplayUpdates();TextDocument.BeginUndoGroup();
@@ -60,12 +60,16 @@ internal sealed partial class TextDraftEditor
         var previewHost=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
         previewHost.SizeChanged+=(_,e)=>{if(_layoutPreview is not null&&e.NewSize.Width>2)_layoutPreview.Width=Math.Max(100,e.NewSize.Width-2);};
         var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
-        var scope=new ComboBox{ItemsSource=new[]{T("選取文字"),T("整個文字方塊")},SelectedIndex=_wholeText?1:0,MinWidth=150};
+        var scope=new StackPanel{Orientation=Orientation.Horizontal,Spacing=2};
         AutomationProperties.SetName(scope,T("套用範圍"));AutomationProperties.SetAutomationId(scope,"text-scope");
-        scope.SelectionChanged+=(_,_)=>{_wholeText=scope.SelectedIndex==1;FormatReady?.Invoke();};
+        var selection=ActionButton("選取文字",T("選取文字"),()=>SetWholeTextScope(false));
+        var whole=ActionButton("整個文字方塊",T("整個文字方塊"),()=>SetWholeTextScope(true));
+        AutomationProperties.SetAutomationId(whole,"text-whole");
+        scope.Children.Add(selection);scope.Children.Add(whole);
         var header=Flow();header.Children.Add(tabs);header.Children.Add(scope);root.Children.Add(header);
         var pages=new Grid();root.Children.Add(pages);
         var character=new StackPanel{Spacing=8};var layout=new StackPanel{Spacing=8};var appearance=CreateAppearancePanel();
+        var layoutButtons=new List<(Button Button,Func<bool> Active)>();
         var bodies=new FrameworkElement[]{character,layout,appearance};foreach(var body in bodies)pages.Children.Add(body);
         var nav=new List<Button>();
         for(var i=0;i<3;i++)
@@ -77,18 +81,19 @@ internal sealed partial class TextDraftEditor
         void ShowPage(int index)
         {
             for(var n=0;n<3;n++){bodies[n].Visibility=n==index?Visibility.Visible:Visibility.Collapsed;nav[n].Background=Brush(n==index?"#DCEBDD":"#F4F6F2");}
-            if(scroll is not null){scroll.Height=index==1?430:index==2?300:250;scroll.InvalidateMeasure();}
+            scope.Visibility=index==0?Visibility.Visible:Visibility.Collapsed;
+            if(scroll is not null){scroll.Height=index==1?430:index==2?300:260;if(scroll.IsLoaded)scroll.ChangeView(null,0,null,true);scroll.InvalidateMeasure();}
             layoutChanged?.Invoke();
             _layoutPreviewVisible=index==1;QueueLayoutPreview();
             if(index==1&&previewHost.Content is null){previewHost.Content=CreateLayoutPreview();QueueLayoutPreview();}
         }
-        var fontLabel=new TextBlock{MaxWidth=220,TextTrimming=TextTrimming.CharacterEllipsis};
+        var fontLabel=new TextBlock{MaxWidth=170,TextTrimming=TextTrimming.CharacterEllipsis};
         var size=new NumberBox{Minimum=8,Maximum=144,Value=18,Width=100,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Compact};
         AutomationProperties.SetName(size,T("文字大小"));AutomationProperties.SetAutomationId(size,"text-size");
         var changingUi=false;
         size.ValueChanged+=(_,e)=>{if(!changingUi&&double.IsFinite(e.NewValue))ApplyCharacterFormat(f=>f.Size=(float)(e.NewValue*_formatUiScale*.75));};
         var fontRow=Flow();character.Children.Add(fontRow);
-        var font=Picker("字型",fontLabel,()=>CreateFontPicker(name=>ApplyCharacterFormat(f=>f.Name=name)));font.Width=260;
+        var font=Picker("字型",fontLabel,()=>CreateFontPicker(name=>ApplyCharacterFormat(f=>f.Name=name)));font.Width=206;
         fontRow.Children.Add(font);fontRow.Children.Add(size);
         var tools=Flow();character.Children.Add(tools);
         void Toggle(string title,string glyph,Func<ITextCharacterFormat,bool> active,Action<ITextCharacterFormat> apply)
@@ -97,27 +102,48 @@ internal sealed partial class TextDraftEditor
         Toggle("斜體","I",f=>f.Italic==FormatEffect.On,f=>f.Italic=f.Italic==FormatEffect.On?FormatEffect.Off:FormatEffect.On);
         Toggle("底線","U",f=>f.Underline==UnderlineType.Single,f=>f.Underline=f.Underline==UnderlineType.Single?UnderlineType.None:UnderlineType.Single);
         Toggle("刪除線","S̶",f=>f.Strikethrough==FormatEffect.On,f=>f.Strikethrough=f.Strikethrough==FormatEffect.On?FormatEffect.Off:FormatEffect.On);
-        tools.Children.Add(ActionButton("放大文字","A+",()=>ResizeSelectedText(2)));tools.Children.Add(ActionButton("縮小文字","A−",()=>ResizeSelectedText(-2)));
+        fontRow.Children.Add(ActionButton("放大文字","A+",()=>ResizeSelectedText(2)));fontRow.Children.Add(ActionButton("縮小文字","A−",()=>ResizeSelectedText(-2)));
+        void Choice(ToolbarFlowPanel row,string title,object content,Action apply,Func<bool> active)
+        {
+            var button=ActionButton(title,content,()=>{apply();QueueLayoutPreview();});
+            row.Children.Add(button);layoutButtons.Add((button,active));
+        }
         var colors=Flow();character.Children.Add(colors);
         var textColor=Picker("文字顏色",textSwatch,()=>CreateColorPanel(Hex(FormatTarget().CharacterFormat.ForegroundColor),c=>ApplyCharacterFormat(f=>f.ForegroundColor=c)));
         AutomationProperties.SetAutomationId(textColor,"text-color");colors.Children.Add(Labeled("字體顏色",textColor));
         var highlight=Picker("螢光底色",highlightSwatch,()=>CreateColorPanel(Hex(FormatTarget().CharacterFormat.BackgroundColor),c=>ApplyCharacterFormat(f=>f.BackgroundColor=c),()=>ApplyCharacterFormat(f=>f.BackgroundColor=_plainBackground)));
         AutomationProperties.SetAutomationId(highlight,"text-highlight");colors.Children.Add(Labeled("螢光底色",highlight));
-        colors.Children.Add(ActionButton("清除格式","Tx",()=>ApplyStyle(new(_draft?.FontFamily?.Split(',')[0]??"Microsoft JhengHei",(_draft?.FontSize??18)*_displayScale/_formatUiScale,false,false,false,false,Direct2DCanvasRenderer.HexToColor(_draft?.StrokeColor),_plainBackground))));
-        colors.Children.Add(ActionButton("複製格式","▤",()=>{_copiedCharacterStyle=CaptureStyle();FormatReady?.Invoke();}));
-        paste=ActionButton("套用格式","▥",()=>{if(_copiedCharacterStyle is {} s)ApplyStyle(s);});colors.Children.Add(paste);
-        character.Children.Add(Hint("反白文字後調整；未反白時影響接下來輸入的文字。"));
+        var paper=Swatch("none");
+        var background=Picker("背景顏色",paper,()=>CreateColorPanel(_draft?.FillColor??"none",
+            c=>SetPaper(Hex(c)),()=>SetPaper("none")));
+        void SetPaper(string color)
+        {
+            if(_draft is null)return;
+            _draft.FillColor=color;RefreshAppearance();FormatReady?.Invoke();
+        }
+        AutomationProperties.SetAutomationId(background,"text-background");colors.Children.Add(Labeled("背景顏色",background));
+        colors.Children.Add(ActionButton("清除格式",T("清除格式"),()=>ApplyStyle(new(_draft?.FontFamily?.Split(',')[0]??"Microsoft JhengHei",(_draft?.FontSize??18)*_displayScale/_formatUiScale,false,false,false,false,Direct2DCanvasRenderer.HexToColor(_draft?.StrokeColor),_plainBackground))));
+        colors.Children.Add(ActionButton("複製格式",T("複製格式"),()=>{_copiedCharacterStyle=CaptureStyle();FormatReady?.Invoke();}));
+        paste=ActionButton("套用格式",T("套用格式"),()=>{if(_copiedCharacterStyle is {} s)ApplyStyle(s);});colors.Children.Add(paste);
+
         var aligns=Flow();layout.Children.Add(Labeled("水平對齊",aligns));
-        foreach(var (title,value) in new[]{("靠左","left"),("置中","center"),("靠右","right"),("左右對齊","justify")})aligns.Children.Add(ActionButton(title,T(title),()=>SetAlignment(value)));
+        foreach(var (title,value,glyph) in new[]{("靠左","left","\uE8E4"),("置中","center","\uE8E3"),("靠右","right","\uE8E2"),("左右對齊","justify","☰")})
+        {
+            bool Active()=>(_draft?.Align??"left")==value;
+            Choice(aligns,title,T(title),()=>SetAlignment(value),Active);
+            object icon=value=="justify"?glyph:new FontIcon{Glyph=glyph,FontSize=16};
+            Choice(tools,title,icon,()=>SetAlignment(value),Active);
+        }
         var valign=Flow();layout.Children.Add(Labeled("垂直對齊",valign));
-        foreach(var (title,value) in new[]{("靠上","top"),("垂直置中","center"),("靠下","bottom")})valign.Children.Add(ActionButton(title,T(title),()=>{if(_draft is not null)_draft.TextVerticalAlignment=value;QueueLayoutPreview();}));
+        foreach(var (title,value) in new[]{("靠上","top"),("垂直置中","center"),("靠下","bottom")})Choice(valign,title,T(title),()=>{if(_draft is not null)_draft.TextVerticalAlignment=value;},()=> (_draft?.TextVerticalAlignment??"top")==value);
         var direction=Flow();layout.Children.Add(Labeled("書寫方向",direction));
-        foreach(var (title,value) in new[]{("橫排","horizontal-tb"),("直排","vertical-rl")})direction.Children.Add(ActionButton(title,T(title),()=>{if(_draft is not null)_draft.TextDirection=value;QueueLayoutPreview();}));
+        foreach(var (title,value) in new[]{("橫排","horizontal-tb"),("直排","vertical-rl")})Choice(direction,title,T(title),()=>{if(_draft is not null)_draft.TextDirection=value;},()=> (_draft?.TextDirection??"horizontal-tb")==value);
         layout.Children.Add(previewHost);layout.Children.Add(Hint("直排與垂直對齊顯示於預覽；輸入區保留橫排以支援輸入法與反白選字。"));
         root.Children.Add(status);
         scroll=new ScrollViewer{Content=root,HorizontalScrollMode=ScrollMode.Disabled,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
             VerticalScrollMode=ScrollMode.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Width=560,MaxWidth=560,MaxHeight=430};
         scroll.SizeChanged+=(_,e)=>{foreach(var body in new DependencyObject[]{root,appearance})ResizeFlows(body,Math.Max(220,e.NewSize.Width-12));};
+        var selectedBrush=Brush("#DCEBDD");var normalBrush=Brush("#F4F6F2");
         ShowPage(0);
         void UpdateSelection()
         {
@@ -127,18 +153,28 @@ internal sealed partial class TextDraftEditor
                 var f=FormatTarget().CharacterFormat;fontLabel.Text=string.IsNullOrWhiteSpace(f.Name)?T("混合格式"):f.Name;
                 var point=f.Size/.75/_formatUiScale;size.Value=point>0&&double.IsFinite(point)?Math.Clamp(point,8,144):double.NaN;
                 textSwatch.Fill=new SolidColorBrush(f.ForegroundColor);highlightSwatch.Fill=new SolidColorBrush(f.BackgroundColor);
-                foreach(var (b,active) in toggles)b.Background=Brush(active(f)?"#DCEBDD":"#F4F6F2");if(paste is not null)paste.IsEnabled=_copiedCharacterStyle is not null;
+                paper.Fill=Background;
+                void Mark(Button button,bool active)=>button.Background=active?selectedBrush:normalBrush;
+                Mark(whole,_wholeText);Mark(selection,!_wholeText);
+                foreach(var (b,active) in layoutButtons)Mark(b,active());
+                foreach(var (b,active) in toggles)Mark(b,active(f));if(paste is not null)paste.IsEnabled=_copiedCharacterStyle is not null;
                 status.Text=_wholeText?T("套用至整個文字方塊"):_formatStart!=_formatEnd?T("套用至選取文字"):T("套用至接下來輸入的文字");
             }
             finally{changingUi=false;}
         }
         void QueueUpdate(){if(queued)return;queued=true;DispatcherQueue.TryEnqueue(UpdateSelection);}
         void SelectionUpdated(object sender,RoutedEventArgs args)
-        {if(_formatting)return;_formatStart=TextDocument.Selection.StartPosition;_formatEnd=TextDocument.Selection.EndPosition;QueueUpdate();}
+        {
+            if(_formatting)return;
+            var range=TextDocument.Selection;
+            var start=range.StartPosition;var end=range.EndPosition;
+            if(start!=end&&(start!=_formatStart||end!=_formatEnd))_wholeText=false;
+            _formatStart=start;_formatEnd=end;QueueUpdate();
+        }
         scroll.Loaded+=(_,_)=>{SelectionChanged+=SelectionUpdated;FormatReady+=QueueUpdate;SelectionUpdated(this,new());};
         scroll.Unloaded+=(_,_)=>{SelectionChanged-=SelectionUpdated;FormatReady-=QueueUpdate;StopLayoutPreview();};return scroll;
 
-        void Refocus(){focusEditor?.Invoke();Focus(FocusState.Programmatic);if(!_wholeText)TextDocument.Selection.SetRange(_formatStart,_formatEnd);QueueUpdate();}
+        void Refocus(){focusEditor?.Invoke();Focus(FocusState.Programmatic);if(!_wholeText)TextDocument.Selection.SetRange(_formatStart,_formatEnd);FormatReady?.Invoke();}
         Button ActionButton(string title,object content,Action action)
         {
             var b=new Button{Content=content,Padding=new(10,6,10,6),MinWidth=36,MinHeight=34,AllowFocusOnInteraction=false};
@@ -186,7 +222,7 @@ internal sealed partial class TextDraftEditor
             var swatch=Swatch(current);var b=new Button{Content=swatch};AutomationProperties.SetName(b,T(title));
             b.Click+=(_,_)=>{var popup=new Flyout{ShouldConstrainToRootBounds=false};popup.Content=CreateColorPanel(current,c=>{set(Hex(c));swatch.Fill=new SolidColorBrush(c);RefreshAppearance();},clear?()=>{set("none");swatch.Fill=Brush("none");RefreshAppearance();}:null);popup.ShowAt(b);};colors.Children.Add(Labeled(title,b));
         }
-        ColorControl("背景顏色",draft.FillColor??"none",c=>draft.FillColor=c,true);ColorControl("邊框顏色",draft.TextBorderColor??"#39735A",c=>draft.TextBorderColor=c);
+        ColorControl("邊框顏色",draft.TextBorderColor??"#39735A",c=>draft.TextBorderColor=c);
         var width=new NumberBox{Header=T("邊框粗細"),Minimum=0,Maximum=12,Value=(draft.TextBorderWidth??0)*_displayScale/_formatUiScale,Width=140,SpinButtonPlacementMode=NumberBoxSpinButtonPlacementMode.Compact};
         width.ValueChanged+=(_,e)=>{if(double.IsFinite(e.NewValue)){draft.TextBorderWidth=e.NewValue*_formatUiScale/_displayScale;RefreshAppearance();}};
         var style=new ComboBox{Header=T("邊框樣式"),ItemsSource=new[]{T("實線"),T("虛線"),T("點線")},SelectedIndex=draft.TextBorderStyle=="dashed"?1:draft.TextBorderStyle=="dotted"?2:0,Width=140};

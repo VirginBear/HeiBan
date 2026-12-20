@@ -66,6 +66,11 @@ public static class RectangularEraser
         return bounds.Value.Intersects(footprint.Bounds);
     }
 
+    // UI prefilter must never parse a cold stroke or flatten a long curve.
+    // Unknown bounds stay eligible for the exact worker hit test.
+    public static VectorMath.RectBounds? CachedBounds(BoardObject item)=>
+        item.HasStoredPoints&&!CurvePreview.IsCached(item)?null:ConservativeBounds(item);
+
     // Shared rejection envelope for the worker index and exact footprint path.
     // Unbounded or malformed geometry stays global; rejection must never lose ink.
     public static VectorMath.RectBounds? ConservativeBounds(BoardObject item)
@@ -82,7 +87,7 @@ public static class RectangularEraser
             centerX=(a.X+b.X)/2;centerY=(a.Y+b.Y)/2;
             radius=Math.Sqrt((a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y))/2+Math.Abs(item.StrokeWidth)+4;
         }
-        else if(item.ParsedPoints.Count>0)
+        else if(item.HasStoredPoints&&item.ParsedPoints.Count>0)
         {
             var bounds=CurvePreview.ForObject(item).Bounds;var center=ObjectHandles.ToWorld(item,new(bounds.MidX,bounds.MidY));
             centerX=center.X;centerY=center.Y;radius=Math.Sqrt(bounds.Width*bounds.Width+bounds.Height*bounds.Height)/2+Math.Abs(item.StrokeWidth)+4;
