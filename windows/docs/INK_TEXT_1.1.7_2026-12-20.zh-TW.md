@@ -30,3 +30,17 @@
 
 - 第三輪 Verify 9/9、8182 核心斷言，額外 performance-output 成功。畫筆與框選／圖形、旋轉筆跡的局部與整屏逐像素相同。5,000 矩形實測提交 P95 1.4067 ms，但建立 P95 47.2967 ms、第一批 59.4256 ms。預先配置字典未充分改善大場景按下成本。
 - 第四輪嘗試 SparseObjectContacts。大量物件的整件擦除，先按掃過區域預篩，只複製可能相交的物件交背景精算。未有快取的曲線保守納入，禁止 UI 解碼，前後批次含中間路徑。密集時轉回完整索引工作，像素擦原樣。額外比較稀疏轉密集、鎖定、隱藏、取消與完整工作結果。
+
+## 完成驗證
+
+- .NET 10.0.401，執行 python -X utf8 windows/scripts/Build-UserGuides.py 和 ./windows/scripts/Verify-Development.ps1 -OutputDirectory windows/.build/ink117-20261220/check-4 -IncludeNative。驗證前後來源清單相同，九步全數通過。架構 203 檔無違規、28 個檢查器案例，十語系目錄及手冊吻合。核心 8182 斷言、針對性 92 項，WinUI x64 編譯無警告或錯誤。原生編輯、影像、文字均在獨立資料目錄通過。
+- 合成 90 正例和 90 反例都符合預期，停筆辨識計算 P95 0.0652 ms，不含半秒等待。兩畫布工具切換各 40 次，主畫布 P95 0.3477 ms、螢幕 P95 0.5917 ms。只量同步處理，未含後續顯示。
+- 5,000 個矩形，整件擦除 20 次，建立 P95 1.1937 ms，從建立到第一筆工作回傳 P95 2.2562 ms，提交 P95 0.696 ms。另驗證稀疏到密集的連續掃過與原完整工作結果相同、取消不改原件。資料為本機特定合成場景，未量所有畫布或像素擦的端到端時間。
+- 使用本輪驗證版與隔離 HEIBAN_WINDOWS_DATA_DIRECTORY，執行 HeiBan.exe --performance-output 指向 check-4/perf。螢幕 5760 × 2160，DPI 比例 2。預覽與收筆 36 幀、筆跡 18 幀、旋轉拖曳 3 幀逐像素通過，無手勢切工具不產生額外畫面。螢幕筆跡局部繪製 P95 1.0796 ms，同程式整屏參考 47.2152 ms。沒有測量 1.1.6 與 1.1.7 的完整版本差異。
+- 未執行真人實機手寫、中文輸入法組字、硬體端到端延遲、高速攝影、不同品牌裝置、一般試用版真人操作、ARM64、WACK 或商店提交。無舊版資料移轉。
+
+## 交付
+
+- 原始碼 0f06e570cda3c365e053978440f7432db7a3fa3c 已推送 main。GitHub Actions [Windows 檢查](https://github.com/VirginBear/HeiBan/actions/runs/50631561294) 通過。
+- 執行 ./windows/HeiBan.Windows/Packaging/Package-PortableTrial.ps1 -Runtime win-x64 -Label ink-text-2026-12-20-r1 -PracticeFilesDirectory windows/.build/ink117-20261220/check-4/optimization，參數目錄以 Resolve-Path 展開。
+- [試用程式](../dist/trials/HeiBan-Windows-Portable-1.1.7-ink-text-2026-12-20-r1-win-x64/HeiBan.exe) 含空白 Data、100 與 5000 物件練習檔。ZIP HeiBan-Windows-Portable-1.1.7-ink-text-2026-12-20-r1-win-x64.zip 共 100736857 bytes，SHA-256 為 0210c6b2641a048d9aaa941394d730c97529baa760ba06d2d9223a4c46e86801。Python zipfile.testzip、hashlib.sha256 核對 726 項包體與 451 項來源。保留舊產物，GitHub 僅推程式及文件。
