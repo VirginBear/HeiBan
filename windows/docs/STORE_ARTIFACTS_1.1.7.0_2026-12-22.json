@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-22",
+  "success": true,
+  "sourceCommit": "d8ff50dcd2b411d11c6bbea09df3a1542ee1f72a",
+  "packageVersion": "1.1.7.0",
+  "runtimeMode": "SelfContained",
+  "payloadChecks": [
+    {
+      "architecture": "x64",
+      "runtimeDependencies": [],
+      "runtimeMode": "SelfContained",
+      "appExecutionChecked": false,
+      "entries": 775,
+      "menuIcons": 132,
+      "legalDocuments": 28,
+      "requiredPayloadPresent": true,
+      "originalDocumentsMatched": true,
+      "noUserDataOrStandaloneUpdater": true,
+      "identityMatched": true,
+      "guideDocuments": 21
+    },
+    {
+      "architecture": "arm64",
+      "runtimeDependencies": [],
+      "runtimeMode": "SelfContained",
+      "appExecutionChecked": false,
+      "entries": 771,
+      "menuIcons": 132,
+      "legalDocuments": 28,
+      "requiredPayloadPresent": true,
+      "originalDocumentsMatched": true,
+      "noUserDataOrStandaloneUpdater": true,
+      "identityMatched": true,
+      "guideDocuments": 21
+    }
+  ],
+  "artifacts": [
+    {
+      "bytes": 100492786,
+      "sha256": "94595a91519f9c63b5d65f73bb0985a3ff9161ce0e589837b6ba512aa1537958",
+      "file": "HeiBan-Store-1.1.7.0-x64.msix"
+    },
+    {
+      "bytes": 97924236,
+      "sha256": "fb1a389481e72af0e1e057a044afd0facb3ac3ff4e5a37642ba6009d4f925106",
+      "file": "HeiBan-Store-1.1.7.0-arm64.msix"
+    },
+    {
+      "bytes": 198419057,
+      "sha256": "d167da56d321dd31ddb4624a10262a6b616af3e3333bb2bdff10fdcc2e26abf6",
+      "file": "HeiBan-Store-1.1.7.0-x64-arm64.msixbundle"
+    }
+  ],
+  "storeSubmitted": false,
+  "bundlePackageBytesMatched": true,
+  "bundleIdentityAndArchitecturesMatched": true
+}
