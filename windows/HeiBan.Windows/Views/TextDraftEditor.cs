@@ -51,7 +51,11 @@ internal sealed partial class TextDraftEditor : RichEditBox
             // Restore persisted character runs after those defaults have settled.
             DispatcherQueue.TryEnqueue(()=>
             {
-                if(IsLoaded)ApplyDocumentStyle(draft,scale);
+                if(!IsLoaded)return;
+                ApplyDocumentStyle(draft,scale);
+                // Wait until the native edit surface exists so Windows owns caret blinking and IME.
+                Focus(FocusState.Programmatic);
+                TextDocument.Selection.ScrollIntoView(PointOptions.None);
                 _awaitingInitialFormat=false;
                 FormatReady?.Invoke();
             });
@@ -106,6 +110,7 @@ internal sealed partial class TextDraftEditor : RichEditBox
     internal int LastFormatRunReads {get;private set;}
     internal void ReadDraft(BoardObject draft)
     {
+        FlushColor();
         if(_awaitingInitialFormat)return; // An editor closed before loading has no changes to commit.
         var text=Text;
         var baseColor=Direct2DCanvasRenderer.HexToColor(draft.StrokeColor);

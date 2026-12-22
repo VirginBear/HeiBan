@@ -201,7 +201,7 @@ public partial class MainWindow
         else if(_tool=="eraser")BeginCircularEraser(_start);
         else if(_tool is "text" or "sticky")
         {
-            var o=Styled(new BoardObject{Type=_tool,X=_start.X,Y=_start.Y,Width=240,Height=_tool=="sticky"?200:100,FillColor=_tool=="sticky"?"#fff0ab":"none",Text="",FontSize=18});
+            var o=Styled(new BoardObject{Type=_tool,X=_start.X,Y=_start.Y,Width=_tool=="sticky"?240:340,Height=_tool=="sticky"?200:140,FillColor=_tool=="sticky"?"#fff0ab":"none",Text="",FontSize=18});
             var existing=_session.HitSelection(_start,0);
             var edit=existing is {IsLocked:not true}&&existing.Type==_tool;
             _tool="select";_gesture=false;CanvasSurface.ReleasePointerCaptures();
@@ -585,9 +585,9 @@ public partial class MainWindow
     {
         FinishText();if(o.IsLocked==true)return;_editingObject=DocumentCodec.Clone(o);_editingNew=isNew;_editingBoard=_session.Document.Board.Id;_editingPage=_session.Document.Board.ActivePageId;var p=_viewport.WorldToScreen(o.X,o.Y);
         _activeFlyout?.Hide();
-        _editor=new TextDraftEditor{TextWrapping=TextWrapping.Wrap,Width=Math.Max(32,o.Width*_viewport.Zoom),Height=Math.Max(32,o.Height*_viewport.Zoom)};
+        _editor=new TextDraftEditor{TextWrapping=TextWrapping.Wrap,Width=Math.Max(150,o.Width*_viewport.Zoom),Height=Math.Max(84,o.Height*_viewport.Zoom)};
         _editor.LoadDraft(_editingObject,_viewport.Zoom);var input=_editor;
-        input.Padding=new Thickness(o.Type=="sticky"?12*_viewport.Zoom:0);
+        input.Padding=new Thickness(o.Type=="sticky"?12*_viewport.Zoom:5);
         if(o.Type=="sticky")input.SetEditorPaper(o.FillColor);
         Canvas.SetLeft(input,p.X);Canvas.SetTop(input,p.Y);TextOverlay.IsHitTestVisible=true;TextOverlay.Children.Add(input);
         _restoreTextInspector=Inspector.Visibility==Visibility.Visible;
@@ -631,7 +631,7 @@ public partial class MainWindow
             page.Tag=vertical;
             TextToolbarPage.Content=page;
         }
-        page.MaxWidth=Math.Max(240,Math.Min(560,DrawingArea.ActualWidth-100));
+        page.MaxWidth=Math.Max(240,Math.Min(vertical?232:1320,DrawingArea.ActualWidth-100));
         page.MaxHeight=Math.Max(100,DrawingArea.ActualHeight-80);
     }
     private void CancelScreenshotCapture(string reason)

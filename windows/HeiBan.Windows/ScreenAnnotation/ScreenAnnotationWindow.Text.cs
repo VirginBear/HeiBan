@@ -22,17 +22,17 @@ internal sealed partial class ScreenAnnotationWindow
     private void BeginScreenText(InkPoint point,BoardObject? existing=null,string type="text",bool isNew=false)
     {
         FinishScreenText();CancelGesture();if(existing?.IsLocked==true)return;
-        _textOriginalId=isNew?null:existing?.Id;_textDraft=existing is null?new BoardObject{Type=type,X=point.X,Y=point.Y,Width=280*_dpiScale,Height=100*_dpiScale,FontSize=24*_dpiScale,StrokeColor=_color,Opacity=_opacity,FillColor=type=="sticky"?"#FFF0AB":"none",Text=""}:DocumentCodec.Clone(existing);
+        _textOriginalId=isNew?null:existing?.Id;_textDraft=existing is null?new BoardObject{Type=type,X=point.X,Y=point.Y,Width=(type=="sticky"?280:340)*_dpiScale,Height=(type=="sticky"?100:140)*_dpiScale,FontSize=24*_dpiScale,StrokeColor=_color,Opacity=_opacity,FillColor=type=="sticky"?"#FFF0AB":"none",Text=""}:DocumentCodec.Clone(existing);
         var window=new Window{Title=T("文字")};_textWindow=window;
         if(window.AppWindow.Presenter is OverlappedPresenter presenter){presenter.PreferredMinimumWidth=1;presenter.PreferredMinimumHeight=1;presenter.IsAlwaysOnTop=true;presenter.IsResizable=false;presenter.SetBorderAndTitleBar(false,false);}
         var x=(int)Math.Round(_overlay.Left+_textDraft.X);var y=(int)Math.Round(_overlay.Top+_textDraft.Y);
-        var width=(int)Math.Max(32,Math.Min(_textDraft.Width,_overlay.Left+_overlay.Width-x));
-        var height=(int)Math.Max(32,Math.Min(_textDraft.Height,_overlay.Top+_overlay.Height-y));
+        var width=(int)Math.Max(32,Math.Min(Math.Max(_textDraft.Width,150*_dpiScale),_overlay.Left+_overlay.Width-x));
+        var height=(int)Math.Max(32,Math.Min(Math.Max(_textDraft.Height,84*_dpiScale),_overlay.Top+_overlay.Height-y));
         window.AppWindow.Move(new PointInt32(x,y));
         window.AppWindow.Resize(new SizeInt32(width,height));
         var dpi=NativeOverlayWindow.DpiScale(WinRT.Interop.WindowNative.GetWindowHandle(window));
         var input=new TextDraftEditor{TextWrapping=TextWrapping.Wrap,RequestedTheme=ElementTheme.Light,
-            Padding=new Thickness(_textDraft.Type=="sticky"?12/dpi:0)};
+            Padding=new Thickness(_textDraft.Type=="sticky"?12/dpi:5)};
         if(_textDraft.Type=="sticky")input.SetEditorPaper(_textDraft.FillColor);
         _textInput=input;_textInput.LoadDraft(_textDraft,1/dpi);
         // The GPU overlay cannot host XAML or IME controls. This HWND sits exactly over the canvas object and contains only its editor.

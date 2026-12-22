@@ -186,8 +186,8 @@ internal sealed partial class ScreenAnnotationWindow
         {
             var extraWidth=_chromeStart.DesiredSize.Width+_chromeEnd.DesiredSize.Width+38;
             var extraHeight=_chromeStart.DesiredSize.Height+_chromeEnd.DesiredSize.Height+30;
-            textPage.Width=Math.Max(240,Math.Min(560,workWidth-(VerticalChrome?12:extraWidth)));
-            textPage.MaxHeight=Math.Max(180,Math.Min(430,workHeight-(VerticalChrome?extraHeight:26)));
+            textPage.MaxWidth=Math.Max(160,Math.Min(VerticalChrome?232:1320,workWidth-(VerticalChrome?12:extraWidth)));
+            textPage.MaxHeight=Math.Max(180,Math.Min(VerticalChrome?780:260,workHeight-(VerticalChrome?extraHeight:26)));
             textPage.Measure(new global::Windows.Foundation.Size(
                 Math.Max(80,workWidth-(VerticalChrome?0:extraWidth)),
                 Math.Max(80,workHeight-(VerticalChrome?extraHeight:0))));
